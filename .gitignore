@@ -1,0 +1,8 @@
+dist/
+*.keystore
+node_modules/
+*.apk
+*.p12
+*.jks
+password.txt
+.task-notes/

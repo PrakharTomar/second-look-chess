@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d121c">
+<title>Second Look chess review</title>
+<meta name="claude:search" content="A free chess game review, analysis and training app. Paste a game's PGN and the Stockfish engine, running on your own device, labels every move from brilliant to blunder on a red-to-blue scale, scores accuracy and draws an evaluation graph. Make your own moves on the board with live engine lines, use the open analysis board, play the engine at chosen levels, practise your own mistakes as puzzles, and keep a library of reviewed games with an accuracy trend. Several colour themes, boards and original piece sets.">
+<style>
+@font-face{font-family:Outfit;font-weight:600;font-display:swap;src:url(fonts/outfit-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:700;font-display:swap;src:url(fonts/outfit-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:800;font-display:swap;src:url(fonts/outfit-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
+:root{--bg:#0d121c;--glow:#1a2640;--panel:#151d2c;--panelb:#121a28;--panel2:#1c2638;--panel3:#24304a;--field:#0e1420;--line:rgba(160,180,220,.12);--ink:#eef2fa;--mute:#93a0b8;--accent:#4d7cff;--accent2:#7ff3ff;--bar:rgba(13,18,28,.9);
+--sq-l:#e9e4da;--sq-d:#8790a6;--ease:cubic-bezier(.2,.8,.2,1);
+--blunder:#e8404f;--miss:#e2557f;--mistake:#f07a3c;--inaccuracy:#efb52e;--book:#b49c7e;--forced:#9aa3b5;--good:#6fbf7a;--excellent:#2fbb9d;--best:#22a9dc;--great:#3a70f5;--brilliant:#2f5bff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{color-scheme:dark;background:radial-gradient(1200px 600px at 70% -10%,var(--glow) 0,transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;min-height:100vh}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent2);outline-offset:2px}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;max-width:1280px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left))}
+.logo{display:flex;align-items:center;gap:10px;margin-inline-end:auto}
+.logo svg{flex:none;width:38px;height:38px}
+.logo h1{font-size:21px;margin:0;font-weight:800;line-height:1.05;letter-spacing:-.01em}
+.logo p{margin:0;font-size:13px;color:var(--mute);line-height:1.3}
+@media(max-width:560px){.logo p{display:none}}
+.modes{display:flex;gap:4px;background:var(--panel2);padding:4px;border-radius:14px;border:1px solid var(--line)}
+.modes{position:relative}
+.modes button{border:0;background:none;border-radius:10px;min-height:38px;padding:0 12px;font-weight:600;color:var(--mute);white-space:nowrap;transition:background .25s var(--ease),color .25s}
+.modes button[aria-pressed=true]{background:var(--panel3);color:var(--ink)}
+@media(max-width:860px){.modes{order:5;width:100%}.modes button{flex:1;padding:0 4px;font-size:14px}}
+.btn{min-height:44px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:transform .15s var(--ease),background .2s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(180deg,#5b88ff,#3462f0);border-color:transparent;color:#fff;box-shadow:0 8px 22px -10px #3a6cff}
+.btn.icon{padding:0;width:44px}
+.btn svg{width:20px;height:20px}
+.btn.sm{min-height:38px;padding:0 12px;font-size:14px;border-radius:11px}
+@media(max-width:420px){#newBtn span{display:none}#newBtn{padding:0;width:44px}}
+.app{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;max-width:1280px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
+@media(min-width:980px){.app{grid-template-columns:minmax(0,1.1fr) minmax(360px,.9fr);align-items:start}.stage{position:sticky;top:10px}}
+.app.wide{grid-template-columns:minmax(0,1fr)!important;max-width:860px}.app.wide .stage{display:none}
+.stage{display:grid;gap:10px;width:100%;max-width:min(100%,calc(100svh - 150px));justify-self:center}
+.player{display:flex;align-items:center;gap:10px;padding-inline-start:32px;min-height:40px}
+.av{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--panel2);border:1px solid var(--line)}
+.av i{width:26px;height:26px;display:block;background-size:100% 100%}
+.player .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.player .elo{color:var(--mute);font-size:14px}
+.player .acc{margin-inline-start:auto;font:700 15px Outfit,Inter,sans-serif;padding:4px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.boardrow{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px}
+.evalbar{position:relative;border-radius:8px;overflow:hidden;background:#20242e;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.evalbar .fill{position:absolute;left:0;right:0;bottom:0;height:50%;background:linear-gradient(90deg,#fbfaf6,#e1dccf);transition:height .5s var(--ease)}
+.evalbar.flip .fill{bottom:auto;top:0}
+.evalbar .lab{position:absolute;left:0;right:0;font:800 10px Outfit,sans-serif;text-align:center;padding:5px 0}
+.board{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;box-shadow:0 30px 60px -28px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06);user-select:none;-webkit-user-select:none;touch-action:none}
+.sqs{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr))}
+.sq{position:relative}.sq.l{background:var(--sq-l)}.sq.d{background:var(--sq-d)}
+.sq .co{position:absolute;font:700 clamp(9px,1.5vw,12px) Inter,sans-serif;line-height:1}
+.sq.l .co{color:var(--sq-d)}.sq.d .co{color:var(--sq-l)}
+.nocoords .co{display:none}
+.co.rk{top:3px;left:4px}.co.fl{bottom:3px;right:4px}
+.hl{position:absolute;width:12.5%;height:12.5%;background:var(--tone);opacity:.55}
+.hl.from{opacity:.32}
+.hl.sel{background:var(--accent);opacity:.45}
+#hls,.pcs,.fx,#dots{position:absolute;inset:0;pointer-events:none}
+.pc{position:absolute;width:12.5%;height:12.5%;background-size:100% 100%}
+.pc.slide{transition:transform .26s var(--ease)}
+.pc.lift{opacity:.35}
+.pc.gone{animation:gone .26s var(--ease) forwards}
+@keyframes gone{to{opacity:0;transform:scale(.6)}}
+.pc.appear{animation:appear .3s var(--ease)}
+@keyframes appear{from{opacity:0;transform:scale(.7)}}
+.drag{position:fixed;z-index:60;pointer-events:none;background-size:100% 100%;transform:translate(-50%,-55%) scale(1.12);filter:drop-shadow(0 10px 12px rgba(0,0,0,.45))}
+.dot{position:absolute;width:12.5%;height:12.5%;display:grid;place-items:center}
+.dot::after{content:"";width:30%;height:30%;border-radius:50%;background:rgba(20,30,60,.38)}
+.dot.cap::after{width:86%;height:86%;background:none;border:5px solid rgba(20,30,60,.38)}
+.bdg{position:absolute;width:6.2%;height:6.2%;z-index:3;animation:pop .42s .14s var(--ease) both}
+@keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.18);opacity:1}100%{transform:scale(1)}}
+.ring{position:absolute;width:12.5%;height:12.5%;border-radius:50%;border:3px solid var(--tone);animation:ring .7s .1s ease-out both}
+@keyframes ring{from{transform:scale(.4);opacity:.9}to{transform:scale(2.6);opacity:0}}
+.spark{position:absolute;width:1.6%;height:1.6%;border-radius:50%;background:var(--tone);animation:spark .8s .1s ease-out both}
+@keyframes spark{from{transform:translate(0,0) scale(1);opacity:1}to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
+.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.arrows line{stroke-dasharray:1200;animation:draw .5s .1s var(--ease) both}
+@keyframes draw{from{stroke-dashoffset:1200}to{stroke-dashoffset:0}}
+.promo{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(5,8,14,.55)}
+.promo div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:var(--panel);padding:10px;border-radius:16px;border:1px solid var(--line);width:min(86%,360px)}
+.promo button{aspect-ratio:1;border:0;border-radius:12px;background:var(--panel2);background-size:80% 80%;background-position:center;background-repeat:no-repeat}
+.controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;padding-inline-start:32px}
+.controls button{min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;transition:transform .12s,background .2s}
+.controls button:active{transform:scale(.94);background:var(--panel2)}
+.controls button:disabled{opacity:.35}
+.controls svg{width:22px;height:22px}
+.controls .on{background:var(--accent);border-color:transparent;color:#fff}
+@media(max-width:979px){body{padding-bottom:calc(80px + env(safe-area-inset-bottom))}.controls{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px max(12px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bar);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}}
+.side{display:grid;gap:14px}
+@media(max-width:979px){#comment,#lineCard,#editCard,#playCard,#pracCard{order:-2}#engineCard{order:-1}}
+.card{background:linear-gradient(180deg,var(--panel),var(--panelb));border:1px solid var(--line);border-radius:20px;padding:18px}
+.card h2{font-size:16px;margin:0 0 12px;font-weight:700}
+.cardhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.cardhead h2{margin:0;margin-inline-end:auto}
+.report{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.who{display:flex;align-items:center;gap:12px;background:var(--panel2);border-radius:16px;padding:12px}
+.who>svg{width:66px;height:66px;flex:none}
+.who .arc{transition:stroke-dashoffset 1.1s var(--ease)}
+.who small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who b{display:block;font:700 15px/1.25 Outfit,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who em{display:block;font-style:normal;font-size:13px;color:var(--mute);margin-top:2px}
+.pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.pill{display:inline-flex;align-items:center;gap:4px;font:700 13px Outfit,sans-serif;padding:2px 8px 2px 3px;border-radius:999px;background:rgba(127,140,170,.12)}
+.pill .badge{width:17px;height:17px}
+@media(max-width:520px){.who{flex-direction:column;align-items:flex-start}}
+.meta{grid-column:1/-1;margin:0;color:var(--mute);font-size:14px}
+.meta b{color:var(--ink);font-weight:600}
+.badge{display:inline-block;width:22px;height:22px;flex:none;vertical-align:middle}
+.coach{position:relative;overflow:hidden}
+.coach::before{content:"";position:absolute;left:0;right:0;top:0;height:140px;background:radial-gradient(320px 140px at 12% 0,var(--tone,transparent),transparent 70%);opacity:.22;pointer-events:none}
+.coach .in{position:relative;display:grid;gap:12px;animation:enter .32s var(--ease)}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}}
+.coach .head{display:flex;align-items:center;gap:12px}
+.coach .head .badge{width:40px;height:40px}
+.coach .head h3{margin:0;font-size:22px;font-weight:700;line-height:1.15}
+.coach .head h3 span{color:var(--tone)}
+.coach p{margin:0;color:var(--mute);font-size:15px}
+.coach .why{color:var(--ink)}
+.wc{display:grid;gap:6px}
+.wc .lbl{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mute)}
+.wc .lbl b{color:var(--ink);font-family:Outfit,sans-serif;font-size:15px}
+.track{position:relative;height:10px;border-radius:6px;background:rgba(127,140,170,.15);overflow:hidden}
+.track i{position:absolute;top:0;bottom:0;left:0;border-radius:6px;transition:width .6s var(--ease)}
+.track .was{background:rgba(127,140,170,.35)}
+.track .now{background:var(--tone)}
+.line{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.line button{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:6px 10px;font-weight:600;min-height:38px;display:inline-flex;align-items:center;gap:6px;transition:background .2s}
+.line button.on{background:var(--accent);border-color:transparent;color:#fff}
+.line .badge{width:18px;height:18px}
+.line .num{color:var(--mute);font-size:14px}
+.keys{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.keys .btn{font-size:14px;padding:0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row .btn{flex:1 1 auto}
+.switch{position:relative;display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:14px;min-height:44px}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch i{width:46px;height:28px;border-radius:999px;background:var(--panel3);position:relative;transition:background .2s;flex:none}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s var(--ease);box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.switch input:checked+i{background:var(--accent)}
+.switch input:checked+i::after{transform:translateX(18px)}
+.switch input:focus-visible+i{outline:3px solid var(--accent2);outline-offset:2px}
+.elines{display:grid;gap:6px}
+.eline{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border-radius:12px;background:var(--panel2);border:0;text-align:start;width:100%;min-height:44px}
+.eline b{flex:none;min-width:54px;text-align:center;font:800 14px Outfit,sans-serif;padding:3px 6px;border-radius:8px}
+.eline b.w{background:#f4f1ea;color:#1b1d22}.eline b.k{background:#1b1d22;color:#f4f1ea;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.eline span{font-size:14px;color:var(--mute);line-height:1.5;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.eline span em{font-style:normal;color:var(--ink);font-weight:600}
+.edepth{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.gwrap{position:relative;height:110px;border-radius:14px;overflow:hidden;background:var(--field);cursor:pointer}
+.graph{position:absolute;inset:0;width:100%;height:100%}
+.graph .area{transform-origin:left;animation:grow .9s var(--ease) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.cursor{position:absolute;top:0;bottom:0;left:0;width:2px;margin-left:-1px;background:var(--accent2);box-shadow:0 0 12px var(--accent2);transition:left .3s var(--ease)}
+.tabs{display:flex;gap:6px;background:var(--panel2);padding:4px;border-radius:14px;margin-bottom:12px}
+.tabs button{flex:1;min-height:40px;border:0;border-radius:10px;background:none;font-weight:600;color:var(--mute);transition:background .2s,color .2s}
+.tabs button[aria-selected=true]{background:var(--panel3);color:var(--ink)}
+.moves{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);max-height:380px;overflow:auto;border-radius:14px;background:var(--field)}
+.moves .n{color:var(--mute);font-size:14px;padding:9px 8px;text-align:end;font-variant-numeric:tabular-nums}
+.moves button{border:0;background:none;text-align:start;padding:6px 10px;display:flex;align-items:center;gap:8px;font-weight:600;min-height:40px;border-radius:10px;transition:background .2s}
+.moves button.cur{background:color-mix(in srgb,var(--accent) 28%,transparent)}
+.moves .badge{width:19px;height:19px}
+.counts{width:100%;border-collapse:collapse;font-size:15px}
+.counts td,.counts th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums}
+.counts th{font-size:13px;color:var(--mute);font-weight:600}
+.counts td:first-child,.counts th:first-child{text-align:start}
+.counts td:first-child{display:flex;align-items:center;gap:10px;font-weight:600}
+.counts td.z{color:var(--mute);opacity:.45}
+.counts td b{font-family:Outfit,sans-serif;font-size:17px}
+.palette{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.palette button{aspect-ratio:1;border-radius:12px;border:1px solid var(--line);background:var(--panel2);background-size:78% 78%;background-position:center;background-repeat:no-repeat;display:grid;place-items:center}
+.palette button[aria-pressed=true]{background-color:var(--panel3);box-shadow:inset 0 0 0 2px var(--accent)}
+.palette svg{width:55%;height:55%}
+input.text{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--field);padding:0 12px;font:15px ui-monospace,Menlo,Consolas,monospace}
+.sheet{position:fixed;inset:0;z-index:50;display:grid;align-items:end;justify-items:center;background:rgba(5,8,14,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .25s ease}
+@media(min-width:700px){.sheet{align-items:center}}
+@keyframes fade{from{opacity:0}}
+.sheet .pane{width:min(100%,620px);max-height:92svh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:24px 24px 0 0;padding:20px max(18px,env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));animation:rise .35s var(--ease)}
+@media(min-width:700px){.sheet .pane{border-radius:24px}}
+@keyframes rise{from{transform:translateY(40px);opacity:0}}
+.sheet h2{font-size:24px;margin:0 0 4px;font-weight:700}
+.sheet h3{font-size:17px;margin:20px 0 10px}
+.sheet .sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+textarea{width:100%;min-height:150px;border-radius:14px;border:1px solid var(--line);background:var(--field);padding:12px;font:16px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.lbl2{font-weight:600;font-size:14px;margin:16px 0 8px;display:block}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--field);padding:4px;border-radius:14px;border:1px solid var(--line)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{display:grid;place-items:center;text-align:center;min-height:48px;border-radius:10px;cursor:pointer;font-weight:600;line-height:1.2;padding:4px;transition:background .2s}
+.seg label small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
+.seg input:checked+label{background:var(--panel3);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 60%,transparent)}
+.seg input:focus-visible+label{outline:3px solid var(--accent2)}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.swatches input{position:absolute;opacity:0;pointer-events:none}
+.swatches label{display:grid;gap:6px;justify-items:center;padding:10px 6px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:13px;font-weight:600;text-align:center}
+.swatches input:checked+label{box-shadow:inset 0 0 0 2px var(--accent);background:var(--panel3)}
+.swatches input:focus-visible+label{outline:3px solid var(--accent2)}
+.swatches .mini{width:56px;height:56px;border-radius:10px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr}
+.swatches .pv{width:56px;height:56px;background-size:100% 100%}
+.toggles{display:grid;gap:2px}
+.toggles .switch{justify-content:space-between;border-bottom:1px solid var(--line);font-size:15px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:8px 14px;font-size:14px;font-weight:600;min-height:40px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.acts .btn{flex:1 1 150px}
+.err{color:#ff7d7d;font-weight:600;margin:12px 0 0}
+[data-scheme=light] .err{color:#c62f3c}
+.prog{display:grid;justify-items:center;gap:8px;text-align:center;padding:10px 0}
+.prog svg{width:150px;height:150px}
+.prog .arc{transition:stroke-dashoffset .3s linear}
+.prog h2{margin:6px 0 0}
+.muted{color:var(--mute);font-size:14px;margin:0}
+.file{font-size:14px;color:var(--mute);max-width:100%}
+.copyout{width:100%;min-height:110px;margin-top:10px}
+.about{max-width:1280px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.about h3{margin:0 0 8px;font-size:17px}
+.about p{font-size:15px;color:var(--mute);margin:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 3px}
+.scale{height:8px;border-radius:5px;margin:12px 0 0;background:linear-gradient(90deg,var(--blunder),var(--mistake),var(--inaccuracy),var(--good),var(--excellent),var(--best),var(--brilliant))}
+.side>.card{animation:enter .35s var(--ease) both}
+.shake{animation:shake .4s var(--ease)}
+@keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));z-index:70;transform:translateX(-50%);background:var(--panel3);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;font-weight:600;font-size:15px;box-shadow:0 18px 40px -16px rgba(0,0,0,.6);animation:toast .35s var(--ease);max-width:calc(100vw - 32px)}
+@media(min-width:980px){.toast{bottom:28px}}
+.upd{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));z-index:65;width:min(560px,calc(100vw - 24px));display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;background:var(--panel3);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 22px 50px -20px rgba(0,0,0,.65);transform:translate(-50%,-140%);opacity:0;transition:transform .45s var(--ease),opacity .3s ease}
+.upd.on{transform:translate(-50%,0);opacity:1}
+.upd .ic{width:36px;height:36px;flex:none;padding:8px;border-radius:12px;color:#fff;background:linear-gradient(135deg,#7ff3ff,#2f5bff)}
+.upd .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.upd .tx b{font-family:Outfit,sans-serif;font-weight:700;font-size:16px}
+.upd .tx small{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upd .progress{display:block;height:4px;margin-top:6px;background:var(--line)}
+.upd .tx small.wrap{white-space:normal}
+.upd .btn.sm{min-height:38px;padding:0 14px;font-size:14px;flex:none}
+.upd .x{flex:none;border:0;background:none;color:var(--muted);font-size:22px;width:34px;height:34px;border-radius:10px}
+.upd .x:hover{background:var(--line)}
+@media(max-width:520px){.upd{gap:10px;padding:10px 8px 10px 12px}.upd .tx b{font-size:15px}}
+@media(prefers-reduced-motion:reduce){.upd{transition:none}}
+.toast button{border:0;background:none;color:var(--accent2);font-weight:700;min-height:36px;padding:0 6px}
+[data-scheme=light] .toast button{color:var(--accent)}
+@keyframes toast{from{opacity:0;transform:translate(-50%,16px)}}
+.big{font:700 26px/1.15 Outfit,sans-serif;margin:0}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.stat div{background:var(--panel2);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font:800 24px/1.1 Outfit,sans-serif;font-variant-numeric:tabular-nums}
+.stat small{color:var(--mute);font-size:13px}
+.trend{position:relative;height:120px;margin-top:14px;border-radius:14px;background:var(--field);overflow:hidden}
+.trend svg{position:absolute;inset:0;width:100%;height:100%}
+.trend .ln{stroke-dasharray:3000;animation:drawln 1.2s var(--ease) both}
+@keyframes drawln{from{stroke-dashoffset:3000}to{stroke-dashoffset:0}}
+.glist{display:grid;gap:8px}
+.grow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:10px 8px 10px 12px;animation:enter .35s var(--ease) both}
+.grow button.open{border:0;background:none;text-align:start;display:grid;gap:2px;min-height:44px;padding:0}
+.grow .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow .s{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow .a{font:800 18px Outfit,sans-serif;font-variant-numeric:tabular-nums;text-align:end}
+.grow .a small{display:block;font:600 11px Inter,sans-serif;color:var(--mute)}
+.grow .x{width:40px;height:40px;border-radius:10px;border:0;background:none;color:var(--mute);display:grid;place-items:center}
+.res{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font:800 13px Outfit,sans-serif;color:#fff}
+.res.win{background:var(--excellent)}.res.loss{background:var(--blunder)}.res.draw{background:var(--forced)}.res.none{background:var(--panel3);color:var(--mute)}
+.lvl{display:grid;gap:8px}
+.lvl input[type=range]{width:100%;accent-color:var(--accent);height:32px}
+.lvl .lv{display:flex;justify-content:space-between;align-items:baseline}
+.lvl .lv b{font:800 22px Outfit,sans-serif}
+.lvl .lv span{color:var(--mute);font-size:14px}
+.think{display:inline-flex;gap:4px;margin-inline-start:6px;vertical-align:middle}
+.think i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1s infinite}
+.think i:nth-child(2){animation-delay:.15s}.think i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+.progress{height:6px;border-radius:4px;background:var(--panel3);overflow:hidden}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .5s var(--ease)}
+.hint{box-shadow:inset 0 0 0 4px var(--accent2)!important;opacity:.9!important;background:transparent!important}
+.empty{text-align:center;padding:24px 8px;display:grid;gap:10px;justify-items:center}
+.empty svg{width:64px;height:64px;opacity:.8}
+.irow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:start;border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:10px 12px;min-height:56px;animation:enter .3s var(--ease) both}
+.irow .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.irow .s{font-size:13px;color:var(--mute)}
+.ilist{display:grid;gap:8px;margin-top:14px;max-height:46svh;overflow:auto}
+[hidden]{display:none!important}
+.still *,.still *::before,.still *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#2f5bff"/></linearGradient></defs><rect width="40" height="40" rx="12" fill="url(#lg)"/><rect x="7" y="7" width="13" height="13" rx="2" fill="#fff" opacity=".9"/><rect x="20" y="20" width="13" height="13" rx="2" fill="#fff" opacity=".9"/><circle cx="23.5" cy="17" r="8" fill="none" stroke="#0d121c" stroke-width="3"/><path d="M29.3 22.8l5 5" stroke="#0d121c" stroke-width="3.4" stroke-linecap="round"/></svg>
+    <div><h1>Second Look</h1><p>Free game review by Stockfish, on your device</p></div>
+  </div>
+  <nav class="modes" aria-label="Sections"><button type="button" id="mReview" aria-pressed="true">Review</button><button type="button" id="mAnalysis" aria-pressed="false">Analyse</button><button type="button" id="mPlay" aria-pressed="false">Play</button><button type="button" id="mPractice" aria-pressed="false">Practice</button><button type="button" id="mLibrary" aria-pressed="false">Library</button></nav>
+  <button class="btn icon" id="setBtn" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  <button class="btn primary" id="newBtn" type="button" aria-label="New review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>New review</span></button>
+</header>
+
+<main class="app">
+  <section class="stage" aria-label="Board">
+    <div class="player" id="pTop"></div>
+    <div class="boardrow">
+      <div class="evalbar" id="evalbar"><div class="fill" id="evalfill"></div><span class="lab" id="evallab"></span></div>
+      <div class="board" id="board"><div class="sqs" id="sqs"></div><div id="hls"></div><div id="dots"></div><div class="pcs" id="pcs"></div><div class="fx" id="fx"></div><div class="promo" id="promo" hidden><div id="promoBtns"></div></div></div>
+    </div>
+    <div class="player" id="pBot"></div>
+    <div class="controls">
+      <button type="button" id="bStart" aria-label="First move"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 6l-8 6 8 6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button type="button" id="bPrev" aria-label="Previous move"><svg viewBox="0 0 24 24"><path d="M16 5l-9 7 9 7z" fill="currentColor"/></svg></button>
+      <button type="button" id="bPlay" aria-label="Play through the game"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></button>
+      <button type="button" id="bNext" aria-label="Next move"><svg viewBox="0 0 24 24"><path d="M8 5l9 7-9 7z" fill="currentColor"/></svg></button>
+      <button type="button" id="bEnd" aria-label="Last move"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 6l8 6-8 6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <button type="button" id="bFlip" aria-label="Flip board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v15M4 16l3 3 3-3M17 20V5M14 8l3-3 3 3"/></svg></button>
+    </div>
+  </section>
+
+  <aside class="side" id="side">
+    <div class="card report" id="report"></div>
+    <div class="card coach" id="comment" aria-live="polite"></div>
+    <div class="card coach" id="lineCard" hidden></div>
+    <div class="card coach" id="playCard" hidden></div>
+    <div class="card coach" id="pracCard" hidden></div>
+    <div class="card" id="libCard" hidden></div>
+    <div class="card" id="editCard" hidden>
+      <div class="cardhead"><h2>Set up a position</h2></div>
+      <p class="muted">Pick a piece, then tap squares to place it. Tap a square again or use the eraser to clear it.</p>
+      <div class="palette" id="palette" style="margin-top:12px"></div>
+      <span class="lbl2" id="sideLbl">Side to move</span>
+      <div class="seg" role="radiogroup" aria-labelledby="sideLbl" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <input type="radio" name="stm" id="stmW" value="w" checked><label for="stmW">White</label>
+        <input type="radio" name="stm" id="stmB" value="b"><label for="stmB">Black</label>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" type="button" id="edStart">Starting position</button><button class="btn sm" type="button" id="edClear">Clear board</button></div>
+      <p class="err" id="edErr" hidden></p>
+      <div class="acts"><button class="btn" type="button" id="edCancel">Cancel</button><button class="btn primary" type="button" id="edDone">Analyse this position</button></div>
+    </div>
+    <div class="card" id="engineCard">
+      <div class="cardhead"><h2>Engine</h2><span class="edepth" id="edepth"></span><label class="switch"><input type="checkbox" id="liveToggle"><i></i><span>Live</span></label></div>
+      <div class="elines" id="elines"></div>
+    </div>
+    <div class="card" id="posCard" hidden>
+      <div class="cardhead"><h2>Position</h2></div>
+      <label class="lbl2" for="fen" style="margin-top:0">FEN</label>
+      <input class="text" id="fen" spellcheck="false" autocomplete="off">
+      <p class="err" id="fenErr" hidden></p>
+      <div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="fenLoad">Load FEN</button><button class="btn sm" type="button" id="fenCopy">Copy FEN</button><button class="btn sm" type="button" id="editBtn">Edit position</button><button class="btn sm" type="button" id="resetBtn">New board</button></div>
+    </div>
+    <div class="card" id="graphCard">
+      <h2>How the game went</h2>
+      <div class="gwrap" id="gwrap"><svg class="graph" id="graph" role="img" aria-label="Evaluation graph. Tap to jump to a move."></svg><i class="cursor" id="gcur"></i></div>
+    </div>
+    <div class="card" id="tabsCard">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tabMoves" aria-selected="true">Moves</button>
+        <button type="button" role="tab" id="tabCounts" aria-selected="false">Breakdown</button>
+        <button type="button" role="tab" id="tabKeep" aria-selected="false">Save</button>
+      </div>
+      <div class="moves" id="moves" role="tabpanel"></div>
+      <table class="counts" id="counts" role="tabpanel" hidden></table>
+      <div id="keep" role="tabpanel" hidden>
+        <p class="muted">Copy or share the game with every label and the engine's evaluation as PGN comments, ready for any chess app.</p>
+        <div class="acts"><button class="btn" id="copyBtn" type="button">Copy annotated PGN</button><button class="btn" id="shareBtn" type="button" hidden>Share</button></div>
+        <p class="muted" id="copyMsg"></p>
+        <textarea class="copyout" id="copyOut" readonly hidden aria-label="Annotated PGN"></textarea>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<section class="about">
+  <div>
+    <h3>How moves are judged</h3>
+    <p>Stockfish 17.1 looks at every position. Each move is scored by how much winning chance it gives up against the engine's best move: under 2% is excellent, under 5% good, under 10% an inaccuracy, under 20% a mistake, and more is a blunder. Every mistake, miss and blunder is checked again with a deeper search. Moves you try yourself are labelled live, from the engine's running analysis.</p>
+  </div>
+  <div>
+    <h3>From blunder to brilliant</h3>
+    <div class="legend" id="legend"></div>
+    <div class="scale" aria-hidden="true"></div>
+  </div>
+  <div>
+    <h3>Private, free, open source</h3>
+    <p>Your games stay on your device; importing only reads your public games from Chess.com or Lichess. Licensed GPL v3, with Stockfish (GPL v3), chess.js (BSD), the Outfit and Inter fonts (OFL) and opening names from the Lichess chess-openings list (CC0). The pieces, boards and icons are drawn for Second Look.</p>
+  </div>
+</section>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="pane" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="tabs" role="tablist" id="srcTabs"><button type="button" role="tab" id="tabPaste" aria-selected="true">Paste a game</button><button type="button" role="tab" id="tabImport" aria-selected="false">Import by username</button></div>
+    <div id="importView" hidden>
+      <h2>Import your games</h2>
+      <p class="sub" id="importSub">Pick the site and type your username to see your recent games.</p>
+      <div class="seg" role="radiogroup" aria-label="Site" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <input type="radio" name="site" id="siteCc" value="chesscom" checked><label for="siteCc">Chess.com</label>
+        <input type="radio" name="site" id="siteLi" value="lichess"><label for="siteLi">Lichess</label>
+      </div>
+      <div class="row" style="margin-top:12px;flex-wrap:nowrap"><input class="text" id="iuser" placeholder="Username" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Username" style="font-family:Inter,sans-serif"><button class="btn primary" type="button" id="ifetch" style="flex:none">Find games</button></div>
+      <p class="err" id="ierr" hidden></p>
+      <div class="ilist" id="ilist"></div>
+      <div class="acts"><button class="btn" id="closeSheet2" type="button">Cancel</button></div>
+    </div>
+    <div id="inputView">
+      <h2 id="sheetTitle">Review a game</h2>
+      <p class="sub">Paste the PGN from any chess site or app. In the Android app you can also share a game straight to Second Look.</p>
+      <textarea id="pgn" spellcheck="false" aria-label="Game in PGN format" placeholder="[White &quot;You&quot;]&#10;[Black &quot;Opponent&quot;]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 ..."></textarea>
+      <span class="lbl2" id="strengthLbl">Engine strength</span>
+      <div class="seg" role="radiogroup" aria-labelledby="strengthLbl">
+        <input type="radio" name="depth" id="d12" value="12"><label for="d12">Quick<small>depth 12</small></label>
+        <input type="radio" name="depth" id="d14" value="14" checked><label for="d14">Standard<small>depth 14</small></label>
+        <input type="radio" name="depth" id="d17" value="17"><label for="d17">Deep<small>depth 17</small></label>
+      </div>
+      <span class="lbl2">Or try a famous game</span>
+      <div class="chips"><button type="button" data-sample="opera">Opera Game, 1858</button><button type="button" data-sample="century">Game of the Century</button><button type="button" data-sample="trap">Four-move trap</button></div>
+      <div id="fileRow"><span class="lbl2">Or open a .pgn file</span><input class="file" type="file" id="file" accept=".pgn,.txt,text/plain"></div>
+      <p class="err" id="err" hidden></p>
+      <div class="acts"><button class="btn" id="closeSheet" type="button">Cancel</button><button class="btn primary" id="goBtn" type="button">Start review</button></div>
+    </div>
+    <div id="progView" hidden>
+      <div class="prog">
+        <svg viewBox="0 0 150 150" aria-hidden="true"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#2f5bff"/></linearGradient></defs><circle cx="75" cy="75" r="62" fill="none" stroke="rgba(127,140,170,.18)" stroke-width="10"/><circle class="arc" id="progArc" cx="75" cy="75" r="62" fill="none" stroke="url(#pg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="389.6" stroke-dashoffset="389.6" transform="rotate(-90 75 75)"/><text x="75" y="85" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="800" font-size="30" fill="currentColor" id="progPct">0%</text></svg>
+        <h2>Reviewing your game</h2>
+        <p class="muted" id="progText">Starting the engine…</p>
+      </div>
+      <div class="acts"><button class="btn" id="stopBtn" type="button">Cancel</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="setSheet" hidden>
+  <div class="pane" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <h2 id="setTitle">Settings</h2>
+    <p class="sub">Saved on this device.</p>
+    <h3>Colour theme</h3>
+    <div class="swatches" id="swUi" role="radiogroup" aria-label="Colour theme"></div>
+    <h3>Board</h3>
+    <div class="swatches" id="swBoard" role="radiogroup" aria-label="Board"></div>
+    <h3>Pieces</h3>
+    <div class="swatches" id="swPieces" role="radiogroup" aria-label="Pieces"></div>
+    <h3>Board options</h3>
+    <div class="toggles">
+      <label class="switch"><span>Coordinates</span><input type="checkbox" id="sCoords"><i></i></label>
+      <label class="switch"><span>Move labels on the board</span><input type="checkbox" id="sLabels"><i></i></label>
+      <label class="switch"><span>Best-move arrow</span><input type="checkbox" id="sArrow"><i></i></label>
+      <label class="switch"><span>Animations</span><input type="checkbox" id="sAnimate"><i></i></label>
+      <label class="switch"><span>Move sounds</span><input type="checkbox" id="sSound"><i></i></label>
+    </div>
+    <h3>Your accounts</h3>
+    <p class="muted" style="margin-bottom:8px">Used to import your games and to know which side you played, for your accuracy trend and practice puzzles.</p>
+    <label class="lbl2" for="sCc" style="margin-top:0">Chess.com username</label>
+    <input class="text" id="sCc" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-family:Inter,sans-serif">
+    <label class="lbl2" for="sLi">Lichess username</label>
+    <input class="text" id="sLi" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-family:Inter,sans-serif">
+    <h3>Engine</h3>
+    <span class="lbl2" id="linesLbl" style="margin-top:0">Live engine lines</span>
+    <div class="seg" role="radiogroup" aria-labelledby="linesLbl">
+      <input type="radio" name="lines" id="l1" value="1"><label for="l1">1 line</label>
+      <input type="radio" name="lines" id="l2" value="2"><label for="l2">2 lines</label>
+      <input type="radio" name="lines" id="l3" value="3"><label for="l3">3 lines</label>
+    </div>
+    <span class="lbl2" id="ldLbl">Live engine depth</span>
+    <div class="seg" role="radiogroup" aria-labelledby="ldLbl">
+      <input type="radio" name="ldepth" id="ld16" value="16"><label for="ld16">Fast<small>depth 16</small></label>
+      <input type="radio" name="ldepth" id="ld20" value="20"><label for="ld20">Balanced<small>depth 20</small></label>
+      <input type="radio" name="ldepth" id="ld24" value="24"><label for="ld24">Deep<small>depth 24</small></label>
+    </div>
+    <div id="aboutApp" hidden>
+      <h3>App</h3>
+      <div class="row" style="align-items:center;gap:12px"><span class="muted" id="verTxt" style="flex:1"></span><button class="btn" id="chkUpd" type="button">Check for updates</button></div>
+    </div>
+    <div class="acts"><button class="btn primary" id="setDone" type="button">Done</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="upd" id="upd" role="status" aria-live="polite" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
