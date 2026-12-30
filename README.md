@@ -11,6 +11,11 @@ Stockfish at eight levels and then review the game, practise your own
 mistakes as puzzles, a game library with your accuracy trend, short coach
 notes on key moves, and an estimated "played like" rating.
 
+## Use it on the web
+The site is the repository itself: GitHub Pages serves `index.html` from the root of `main`, so a laptop
+or phone browser can use it with nothing to install. Importing by username works there too, because the
+browser reads the public Chess.com and Lichess APIs directly. Everything else runs in your browser.
+
 ## Files
 - `index.html`, `app.js`: the review screen
 - `review.js`: move labels, accuracy, sacrifice detection, annotated PGN (no DOM, runs in Node too)

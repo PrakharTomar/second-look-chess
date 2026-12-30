@@ -1,12 +1,28 @@
 // Second Look: recent games from Chess.com and Lichess public APIs.
-// Runs through the Android app's network bridge, since web pages here cannot
-// reach other sites. License: GPL-3.0-or-later.
+// Uses the Android app's network bridge when there is one, and the browser's fetch on the
+// GitHub Pages site. License: GPL-3.0-or-later.
 
-export const canImport = () => !!(window.AndroidBridge && window.AndroidBridge.httpStart);
+const bridged = () => !!(window.AndroidBridge && window.AndroidBridge.httpStart);
+// On the web, the browser fetches the public game APIs directly (both allow it). That works on the
+// GitHub Pages site; pages served with a strict content policy, like the claude.ai preview, cannot.
+const webImport = () => typeof location !== 'undefined' && location.protocol === 'https:' && /\.github\.io$/i.test(location.hostname)
+  || typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+export const canImport = () => bridged() || webImport();
 export const validUser = u => /^[A-Za-z0-9_-]{2,30}$/.test(u);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export async function httpGet(url, accept = 'application/json') {
+  if (!bridged()) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 30000);
+    try {
+      const r = await fetch(url, { headers: { Accept: accept }, signal: ctl.signal, credentials: 'omit' });
+      return { status: r.status, body: await r.text() };
+    } catch (err) {
+      if (err && err.name === 'AbortError') throw new Error('The site took too long to answer.');
+      return { status: 0, body: '' };
+    } finally { clearTimeout(timer); }
+  }
   const b = window.AndroidBridge;
   const id = b.httpStart(url, accept);
   const t0 = Date.now();
