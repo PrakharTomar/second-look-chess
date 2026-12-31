@@ -84,7 +84,7 @@ export function renderDashboard({ games, settings, hasReview, current }) {
       <a class="dq" href="#/analysis">${ICON.analysis}<span><b>Analysis Board</b><small>Set up any position with live engine lines</small></span>${ICON.arrow}</a>
       <a class="dq" href="#/play">${ICON.play}<span><b>Play Computer</b><small>Eight levels, then review the game</small></span>${ICON.arrow}</a>
       <a class="dq" href="#/practice">${ICON.practice}<span><b>Practice</b><small>Puzzles from your own mistakes</small></span>${ICON.arrow}</a>
-      <a class="dq" href="#/online">${ICON.online}<span><b>Play Online</b><small>Coming later: rated and casual games</small></span>${ICON.arrow}</a>
+      <a class="dq" href="#/online">${ICON.online}<span><b>Play Online</b><small>Rated games against people, with clocks</small></span>${ICON.arrow}</a>
     </section>
   </div>`;
 }

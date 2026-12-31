@@ -1,5 +1,5 @@
 /* App shell: sidebar (desktop), icon rail (tablet), top bar + bottom tab bar (phone). */
-.shell{min-height:100%;display:grid;grid-template-columns:var(--nav-w) minmax(0,1fr)}
+.shell{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:var(--nav-w) minmax(0,1fr)}
 .shell.collapsed{grid-template-columns:var(--rail-w) minmax(0,1fr)}
 @media(max-width:1099px){.shell,.shell.collapsed{grid-template-columns:var(--rail-w) minmax(0,1fr)}}
 @media(max-width:699px){.shell,.shell.collapsed{grid-template-columns:minmax(0,1fr)}}

@@ -34,6 +34,18 @@ import { renderLobby } from './app/views/online.js';
 
   let S = loadSettings();
   applySettings(S);
+  // In the Android app, colour the status and navigation bars like the top bar and the tab bar.
+  function syncBars() {
+    if (!bridge || !bridge.systemBars) return;
+    try {
+      const cs = getComputedStyle(document.documentElement);
+      const v = k => { const c = cs.getPropertyValue(k).trim(); return /^#[0-9a-f]{3}$/i.test(c) ? '#' + [...c.slice(1)].map(x => x + x).join('') : c; };
+      bridge.systemBars(v('--bg'), innerWidth < 700 ? v('--s1') : v('--bg'), document.documentElement.dataset.scheme === 'light');
+    } catch {}
+  }
+  syncBars();
+  let barsTimer = null;
+  addEventListener('resize', () => { clearTimeout(barsTimer); barsTimer = setTimeout(syncBars, 200); });
   const still = () => reducedOS || !S.animate;
 
   let openings = {}, samples = {};
@@ -1268,6 +1280,7 @@ import { renderLobby } from './app/views/online.js';
     S = { ...S, [k]: v };
     saveSettings(S);
     applySettings(S);
+    syncBars();
     if (k === 'pieces') renderSettings();
     if (engineChange) { evalCache.delete(currentFen()); live.fen = null; }
     renderPlayers(); renderBoard(null); renderPanels(); drawGraph();

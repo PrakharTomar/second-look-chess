@@ -32,7 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net";
-    static final int BG = 0xff0d121c;
+    static final int BG = 0xff000000;
     WebView web;
     String pending;
     boolean loaded;
@@ -127,6 +127,27 @@ public class MainActivity extends Activity {
         pending = null;
         web.loadUrl("javascript:(function(){var t=decodeURIComponent('" + enc
             + "');var f=function(){if(window.secondLookReceive)window.secondLookReceive(t);else setTimeout(f,200)};f()})()");
+    }
+
+    void setBars(String status, String nav, boolean light) {
+        try {
+            Window w = getWindow();
+            int sc = android.graphics.Color.parseColor(status.trim()), nc = android.graphics.Color.parseColor(nav.trim());
+            w.addFlags(0x80000000);                 // FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+            w.clearFlags(0x04000000 | 0x08000000);  // FLAG_TRANSLUCENT_STATUS and _NAVIGATION
+            w.getClass().getMethod("setStatusBarColor", int.class).invoke(w, sc);
+            w.getClass().getMethod("setNavigationBarColor", int.class).invoke(w, nc);
+            try { w.getClass().getMethod("setNavigationBarContrastEnforced", boolean.class).invoke(w, false); } catch (Throwable ignored) { }
+            try { w.getClass().getMethod("setNavigationBarDividerColor", int.class).invoke(w, nc); } catch (Throwable ignored) { }
+            int f = w.getDecorView().getSystemUiVisibility() & ~(0x2000 | 0x10);
+            if (light) {
+                if (Build.VERSION.SDK_INT >= 23) f |= 0x2000;   // dark status bar icons
+                if (Build.VERSION.SDK_INT >= 26) f |= 0x10;     // dark navigation bar icons
+            }
+            w.getDecorView().setSystemUiVisibility(f);
+            w.getDecorView().setBackgroundColor(sc);
+            if (web != null) web.setBackgroundColor(sc);
+        } catch (Throwable ignored) { }
     }
 
     WebResourceResponse serve(String url) {
@@ -301,6 +322,13 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface
         public String appVersion() { return versionName(); }
+
+        // The page tells the app its own colours, so the status bar and the navigation bar
+        // match the top bar and the tab bar and the app reads as one full-screen surface.
+        @JavascriptInterface
+        public void systemBars(final String status, final String nav, final boolean light) {
+            runOnUiThread(new Runnable() { public void run() { setBars(status, nav, light); } });
+        }
 
         @JavascriptInterface
         public String updateRepo() { return REPO; }
