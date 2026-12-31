@@ -13,6 +13,8 @@ import { canImport, fetchGames } from './importer.js';
 import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
 import { initRouter, setRoute, WORKSPACE, TITLES } from './app/router.js';
 import { renderDashboard } from './app/views/dashboard.js';
+import { libraryShell, libraryRows, libFilters } from './app/views/library.js';
+import { renderStatsView } from './app/views/stats.js';
 import { MODES, ACCENTS } from './settings.js';
 
 {
@@ -984,7 +986,7 @@ import { MODES, ACCENTS } from './settings.js';
     }
     const o = e.target.closest('[data-open]'); if (o) openFromLibrary(o.dataset.open);
   });
-  function renderStats() { $('statsBody').innerHTML = '<div class="vhead"><div><h1>Statistics</h1><p>Your statistics arrive in stage 6.</p></div></div>'; }
+  function renderStats() { $('statsBody').innerHTML = renderStatsView(listGames(), S); }
   function renderOnline() { $('onlineBody').innerHTML = '<div class="vhead"><div><h1>Play Online</h1><p>Online games need a game server. The plan comes to you first.</p></div></div>'; }
   function openAnalysisAt(fen) {
     anaLine = { kind: 'ana', startFen: fen, base: null, moves: [], idx: 0 };
@@ -1295,6 +1297,18 @@ import { MODES, ACCENTS } from './settings.js';
     });
     return out;
   }
+  // Bullet, blitz, rapid or classical from a PGN TimeControl like "180+2" (Lichess's estimate: base + 40 × increment).
+  function speedOf(tc) {
+    const m = /^(\d+)(?:\+(\d+))?$/.exec(String(tc || '').trim());
+    if (!m) return null;
+    const t = +m[1] + 40 * (+m[2] || 0);
+    return t < 180 ? 'bullet' : t < 480 ? 'blitz' : t < 1500 ? 'rapid' : 'classical';
+  }
+  function compactCounts(c) {
+    const out = {};
+    for (const side of ['w', 'b']) { out[side] = {}; for (const [k, v] of Object.entries(c[side] || {})) if (v) out[side][k] = v; }
+    return out;
+  }
   function saveToLibrary(src, rev, meta = {}) {
     const h = rev.headers;
     const dateTag = /^\d{4}\.\d{2}\.\d{2}$/.test(h.Date || '') ? new Date(h.Date.replace(/\./g, '-') + 'T12:00:00').getTime() : null;
@@ -1302,6 +1316,7 @@ import { MODES, ACCENTS } from './settings.js';
       id: gameId(src.pgn), date: meta.date || dateTag || Date.now(), saved: Date.now(), site: meta.site || null,
       white: nameOf(h, 'w'), black: nameOf(h, 'b'), result: h.Result || '*', opening: rev.opening || null,
       accW: rev.accuracy.w, accB: rev.accuracy.b, side: src.side || null,
+      speed: meta.speed || speedOf(h.TimeControl), cnt: compactCounts(rev.counts),
       src: { pgn: src.pgn, evals: trimEvals(src.evals), depth: src.depth, rechecked: src.rechecked },
       puzzles: puzzlesFrom(rev),
     });
@@ -1315,34 +1330,10 @@ import { MODES, ACCENTS } from './settings.js';
 
   function renderLibrary() {
     const games = listGames();
-    const box = $('libCard');
-    const mine = games.filter(g => g.side).map(g => ({ acc: g.side === 'w' ? g.accW : g.accB, date: g.date, g })).filter(x => x.acc != null).reverse().slice(-30);
-    const avg = mine.length ? mine.reduce((a, x) => a + x.acc, 0) / mine.length : null;
-    const wins = games.filter(g => outcomeOf(g) === 'win').length;
-    let h = `<div class="cardhead"><h2 class="big">Your library</h2><button class="btn sm" type="button" id="libImport">Import games</button></div>`;
-    if (!games.length) {
-      box.innerHTML = h + `<div class="empty"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><rect x="10" y="8" width="44" height="48" rx="8"/><path d="M20 22h24M20 32h24M20 42h14"/></svg><p class="muted">Every game you review is saved here, with your accuracy over time. Add your Chess.com or Lichess username in Settings so the app knows which side is you.</p><div class="row"><button class="btn primary" type="button" id="libImport2">Import my games</button><button class="btn" type="button" id="libNew">Review a game</button></div></div>`;
-      return;
-    }
-    h += `<div class="stat"><div><b>${games.length}</b><small>games</small></div><div><b>${avg == null ? '–' : avg.toFixed(1)}</b><small>your average accuracy</small></div><div><b>${avg == null ? '–' : '≈' + estimateRating(avg)}</b><small>played like</small></div></div>`;
-    if (mine.length >= 2) {
-      h += `<div class="trend" id="trend"><svg id="trendSvg" aria-label="Your accuracy over your last ${mine.length} games" role="img"></svg></div>`;
-    } else {
-      h += `<p class="muted" style="margin-top:12px">Your accuracy trend appears once two games are marked as yours. Add your usernames in Settings, or import your games.</p>`;
-    }
-    h += `<div class="glist" style="margin-top:16px">` + games.map((g, k) => {
-      const o = outcomeOf(g);
-      const opp = g.side ? (g.side === 'w' ? g.black : g.white) : null;
-      const acc = g.side ? (g.side === 'w' ? g.accW : g.accB) : null;
-      const title = opp ? `vs ${opp}` : `${g.white} vs ${g.black}`;
-      const sub = [g.opening, fmtDate(g.date), g.site === 'chesscom' ? 'Chess.com' : g.site === 'lichess' ? 'Lichess' : null].filter(Boolean).join(' · ');
-      const res = o ? `<span class="res ${o}">${o === 'win' ? 'W' : o === 'loss' ? 'L' : '½'}</span>` : `<span class="res none">${esc(g.result === '1-0' ? '1-0' : g.result === '0-1' ? '0-1' : g.result === '1/2-1/2' ? '½' : '–')}</span>`;
-      const a = acc != null ? `<span class="a">${acc.toFixed(1)}<small>accuracy</small></span>` : `<span class="a">${(g.accW ?? 0).toFixed(0)}/${(g.accB ?? 0).toFixed(0)}<small>W/B</small></span>`;
-      return `<div class="grow" style="animation-delay:${Math.min(k, 12) * 30}ms">${res}<button type="button" class="open" data-open="${esc(g.id)}"><span class="t">${esc(title)}</span><span class="s">${esc(sub)}</span></button>${a}<button type="button" class="x" data-del="${esc(g.id)}" aria-label="Remove ${esc(title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-    }).join('') + '</div>';
-    box.innerHTML = h;
-    if (mine.length >= 2) requestAnimationFrame(() => drawTrend(mine));
+    $('libCard').innerHTML = libraryShell(games);
+    if ($('libList')) $('libList').innerHTML = libraryRows(games);
   }
+  function renderLibRows() { if ($('libList')) $('libList').innerHTML = libraryRows(listGames()); }
   function drawTrend(pts) {
     const svg = $('trendSvg');
     if (!svg) return;
@@ -1406,7 +1397,7 @@ import { MODES, ACCENTS } from './settings.js';
   function reviewImported(k) {
     const g = importList[k];
     if (!g) return;
-    pendingMeta = { side: g.side, date: g.date, site: g.site };
+    pendingMeta = { side: g.side, date: g.date, site: g.site, speed: g.speed || null };
     $('pgn').value = g.pgn;
     setSrcTab('paste');
     startReview();
@@ -1513,7 +1504,7 @@ import { MODES, ACCENTS } from './settings.js';
     const res = play.result === 'draw' ? '1/2-1/2' : (play.result === 'win') === (play.color === 'w') ? '1-0' : '0-1';
     const d = new Date(), date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
     const pgn = pgnFromLine(play.line, { Event: 'Second Look game', Date: date, White: play.color === 'w' ? 'You' : bot, Black: play.color === 'b' ? 'You' : bot, Result: res });
-    pendingMeta = { side: play.color, date: Date.now(), site: null };
+    pendingMeta = { side: play.color, date: Date.now(), site: null, speed: 'computer' };
     $('pgn').value = pgn;
     mode = 'review'; line = null;
     openSheet(); setSrcTab('paste');
@@ -1672,8 +1663,15 @@ import { MODES, ACCENTS } from './settings.js';
     if (e.target.closest('#libNew')) return openSheet('paste');
     const o = e.target.closest('[data-open]'); if (o) return openFromLibrary(o.dataset.open);
     const d = e.target.closest('[data-del]');
-    if (d) { const g = removeGame(d.dataset.del); renderLibrary(); toast('Game removed', { label: 'Undo', run: () => { restoreGame(g); renderLibrary(); } }); }
+    if (d) { const g = removeGame(d.dataset.del); renderLibrary(); toast('Game removed', { label: 'Undo', run: () => { restoreGame(g); renderLibrary(); } }); return; }
+    const f = e.target.closest('[data-f]');
+    if (f) {
+      libFilters[f.dataset.f] = f.dataset.v;
+      f.parentElement.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-checked', String(b === f)));
+      renderLibRows();
+    }
   };
+  $('libCard').addEventListener('input', e => { if (e.target.id === 'libQ') { libFilters.q = e.target.value; renderLibRows(); } });
   $('tabPaste').onclick = () => setSrcTab('paste');
   $('tabImport').onclick = () => setSrcTab('import');
   $('closeSheet2').onclick = closeSheet;

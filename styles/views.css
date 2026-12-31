@@ -95,3 +95,56 @@
   .dq{border:0;border-radius:0;border-bottom:1px solid var(--border)}
   .dq:last-child{border-bottom:0}
 }
+
+/* Library */
+.ltools{display:flex;flex-wrap:wrap;gap:var(--sp2);align-items:center;margin-bottom:var(--sp4)}
+.ltools #libQ{flex:1 1 220px;max-width:320px}
+.ltools #libImport{margin-inline-start:auto}
+.fseg{display:flex;gap:2px;background:var(--s1);padding:2px;border-radius:var(--r2);border:1px solid var(--border)}
+.fseg button{border:0;background:none;border-radius:6px;min-height:32px;padding:0 10px;font-size:var(--fs-13);font-weight:500;color:var(--t2);white-space:nowrap}
+.fseg button[aria-checked=true]{background:var(--s3);color:var(--t1)}
+.lhead,.lrow{display:grid;grid-template-columns:28px minmax(0,1.4fr) minmax(0,1.2fr) 110px 80px 32px;gap:var(--sp3);align-items:center}
+.lhead{font-size:var(--fs-12);color:var(--t3);padding:0 var(--sp2) var(--sp2);border-bottom:1px solid var(--border)}
+.lhead .r,.la{text-align:end}
+.lrow{min-height:56px;padding:0 var(--sp2);border-bottom:1px solid var(--border);transition:background var(--t-fast)}
+.lrow:hover{background:var(--s1)}
+.lrow .open{border:0;background:none;text-align:start;display:grid;gap:1px;padding:var(--sp2) 0;min-height:44px}
+.lrow .s{font-size:var(--fs-12);color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lop,.ldt{font-size:var(--fs-13);color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.la{font:600 var(--fs-16) var(--font-d)}
+.lrow .x{width:32px;height:32px;border-radius:var(--r2);border:0;background:none;color:var(--t3);display:grid;place-items:center;opacity:.6}
+.lrow:hover .x{opacity:1}
+.lrow .x:hover{background:var(--s3);color:var(--t1)}
+.lnone,.lcount{padding:var(--sp4) var(--sp2)}
+@media(max-width:899px){.lhead{display:none}.lrow{grid-template-columns:28px minmax(0,1fr) auto 32px}.lop,.ldt{display:none}.ltools #libQ{max-width:none;flex-basis:100%}.ltools{gap:6px}.fseg{overflow-x:auto;max-width:100%}}
+
+/* Statistics */
+.snote{margin:-12px 0 var(--sp4)}
+.snote a{color:var(--accent)}
+.sgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--sp3)}
+.spanel{background:var(--s1);border:1px solid var(--border);border-radius:var(--r3);padding:var(--sp4);min-width:0}
+.swide{grid-column:1/-1}
+.snums{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp3)}
+.snums b{display:block;font:600 var(--fs-32)/1.1 var(--font-d)}
+.snums small{color:var(--t3);font-size:var(--fs-12)}
+.schart{width:100%;height:auto;display:block}
+.schart text{font-family:var(--font)}
+.legendline{display:flex;gap:var(--sp4);font-size:var(--fs-12);color:var(--t3);margin:var(--sp2) 0 0;flex-wrap:wrap}
+.legendline span{display:inline-flex;align-items:center;gap:6px}
+.legendline i{display:inline-block}
+.dotg{width:7px;height:7px;border-radius:50%;background:var(--t2)}
+.lineg{width:16px;height:2.5px;background:var(--accent);border-radius:2px}
+.sw{width:10px;height:10px;border-radius:2px}.sw.w{background:var(--ok)}.sw.d{background:var(--forced)}.sw.l{background:var(--danger)}
+.srow{display:grid;grid-template-columns:72px minmax(0,1fr) 64px;gap:var(--sp3);align-items:center;min-height:32px;font-size:var(--fs-13)}
+.srow .num{text-align:end;color:var(--t2)}
+.wdlbar{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
+.wdlbar .w{background:var(--ok)}.wdlbar .d{background:var(--forced)}.wdlbar .l{background:var(--danger)}
+.lbar{display:grid;grid-template-columns:96px minmax(0,1fr) 36px;gap:var(--sp3);align-items:center;min-height:26px;font-size:var(--fs-13)}
+.lbar i{display:block;height:8px;border-radius:4px;background:linear-gradient(var(--c),var(--c)) no-repeat left/var(--w) 100%,var(--s2)}
+.lbar b{text-align:end;font-weight:500;color:var(--t2)}
+.stable{width:100%;border-collapse:collapse;font-size:var(--fs-13)}
+.stable th{font-weight:500;color:var(--t3);font-size:var(--fs-12);text-align:start;padding:6px 4px;border-bottom:1px solid var(--border)}
+.stable td{padding:8px 4px;border-bottom:1px solid var(--border)}
+.stable tr:last-child td{border-bottom:0}
+.stable .r{text-align:end}
+@media(max-width:899px){.sgrid{grid-template-columns:minmax(0,1fr)}.snums{grid-template-columns:repeat(2,minmax(0,1fr))}.snums b{font-size:var(--fs-24)}}
