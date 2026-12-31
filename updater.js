@@ -6,7 +6,7 @@
 import { httpGet } from './importer.js';
 
 const KEY = 'secondlook.update';
-const DAY = 864e5;
+const DAY = 864e5, OFTEN = 30 * 60e3;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const B = () => window.AndroidBridge;
 
@@ -43,7 +43,8 @@ export async function checkLatest() {
   if (!newer(version, appVersion())) return null;
   const asset = (rel.assets || []).find(a => /^SecondLook-[\d.]+\.apk$/.test(a.name || '') && typeof a.browser_download_url === 'string');
   if (!asset) return null;
-  const notes = String(rel.body || '').split('\n').map(l => l.replace(/^[-*#\s]+/, '').trim()).filter(Boolean).slice(0, 3);
+  const notes = String(rel.body || '').split('\n').map(l => l.replace(/^[-*#\s]+/, '').trim()).filter(Boolean)
+    .filter(l => !/^second look \d/i.test(l)).slice(0, 20);
   return { version, url: asset.browser_download_url, size: asset.size || 0, page: rel.html_url || `https://github.com/${repo}/releases`, notes };
 }
 
@@ -69,8 +70,27 @@ const ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentCol
 function offer(rel) {
   ui = rel;
   const mb = rel.size ? ` · ${(rel.size / 1048576).toFixed(0)} MB` : '';
-  show(`${ICON}<div class="tx"><b>Version ${esc(rel.version)} is ready</b><small>${rel.notes.length ? esc(rel.notes[0]) : 'Tap Update to get it'}${mb}</small></div>
+  const tx = `<b>Version ${esc(rel.version)} is ready</b><small>${rel.notes.length ? 'See what\u2019s new' : 'Tap Update to get it'}${mb}</small>`;
+  show(`${ICON}${rel.notes.length ? `<button type="button" class="tx link" data-u="notes">${tx}</button>` : `<div class="tx">${tx}</div>`}
     <button class="btn primary sm" type="button" data-u="go">Update</button><button class="x" type="button" data-u="later" aria-label="Not now">×</button>`);
+}
+
+// The full list of changes in a sheet, with the Update button.
+function notesSheet(rel) {
+  let sh = document.getElementById('updSheet');
+  if (!sh) {
+    sh = document.createElement('div'); sh.id = 'updSheet'; sh.className = 'sheet';
+    sh.addEventListener('click', e => {
+      if (e.target === sh || e.target.closest('[data-n=close]')) sh.hidden = true;
+      if (e.target.closest('[data-n=go]')) { sh.hidden = true; download(); }
+    });
+    document.body.appendChild(sh);
+  }
+  sh.innerHTML = `<div class="pane" role="dialog" aria-modal="true" aria-labelledby="updT">
+    <div class="cardhead"><h2 id="updT">What's new in ${esc(rel.version)}</h2><button class="x" type="button" data-n="close" aria-label="Close">×</button></div>
+    <ul class="updnotes">${rel.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <div class="acts"><button class="btn" type="button" data-n="close">Not now</button><button class="btn primary" type="button" data-n="go">Update now</button></div></div>`;
+  sh.hidden = false;
 }
 
 function progress(frac) {
@@ -127,23 +147,36 @@ export function initUpdater({ toast } = {}) {
     const t = e.target.closest('[data-u]');
     if (!t) return;
     const what = t.dataset.u;
-    if (what === 'go' || what === 'retry') download();
+    if (what === 'notes') notesSheet(ui);
+    else if (what === 'go' || what === 'retry') download();
     else if (what === 'install') install();
     else if (what === 'page') B().openUrl(ui.page);
     else if (what === 'later') { const s = state(); s.skipped = ui && ui.version; s.skippedAt = Date.now(); saveState(s); hide(); }
   });
-  // Quietly look once a day; a version you closed comes back after three days.
-  const s = state();
-  if (s.checked && Date.now() - s.checked < DAY / 2) return;
-  setTimeout(async () => {
+  // Look each time the app opens or comes back to the front, at most every half hour.
+  // A version you closed comes back after a day. The app also checks in the background
+  // and sends a notification when a new version is out.
+  const look = async () => {
+    const s = state();
+    if (busy || (s.checked && Date.now() - s.checked < OFTEN)) return;
     try {
       const rel = await checkLatest();
       if (!rel) return;
       const st = state();
-      if (st.skipped === rel.version && Date.now() - (st.skippedAt || 0) < 3 * DAY) return;
-      offer(rel);
+      if (st.skipped === rel.version && Date.now() - (st.skippedAt || 0) < DAY) return;
+      if (!ui || ui.version !== rel.version) offer(rel);
     } catch { /* offline: try again next time */ }
-  }, 2500);
+  };
+  setTimeout(look, 2000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
+  // Opened from the "new version" notification: show what's new straight away.
+  window.secondLookOpenUpdate = async () => {
+    try {
+      const rel = (ui && ui.version) ? ui : await checkLatest();
+      if (rel) { offer(rel); if (rel.notes.length) notesSheet(rel); }
+      else if (toast) toast('You have the newest version');
+    } catch (e) { if (toast) toast(e.message || 'Could not check for updates'); }
+  };
 }
 
 // For the button in Settings.

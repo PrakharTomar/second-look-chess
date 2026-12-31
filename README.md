@@ -76,8 +76,9 @@ shared as text or opened as .pgn files from other apps. Its HTTP bridge only rea
 `https://api.chess.com/pub/` and `https://lichess.org/api/`, for importing games.
 
 ### Updates
-Builds made with `UPDATE_REPO=owner/name` check that repository's latest GitHub release at most twice a
-day. When a newer `SecondLook-<version>.apk` is attached to it, the app shows an "update ready" banner,
+Builds made with `UPDATE_REPO=owner/name` check that repository's latest GitHub release each time the app
+opens (at most every half hour), and every few hours in the background (`UpdateCheck`, an AlarmManager
+receiver), which posts a notification once per new version; tapping it opens a "What's new" sheet. When a newer `SecondLook-<version>.apk` is attached to it, the app shows an "update ready" banner,
 downloads the file, checks that it is the same app, newer, and signed with the same key, and then opens
 Android's installer, which asks the user to confirm. To publish an update: raise VERSION and VERSION_CODE,
 build, and attach the APK to a release tagged `v<version>`.

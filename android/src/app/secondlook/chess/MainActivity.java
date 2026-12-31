@@ -77,6 +77,9 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
         handle(getIntent());
+        // Look for new releases in the background, and set up the notification channel for them.
+        UpdateCheck.ensureChannel(this);
+        UpdateCheck.schedule(this);
     }
 
     @Override
@@ -93,6 +96,7 @@ public class MainActivity extends Activity {
     // A PGN shared from another app as text, or opened as a file.
     void handle(Intent i) {
         if (i == null) return;
+        if (UpdateCheck.ACTION_OPEN.equals(i.getAction())) { openUpdate = true; deliver(); return; }
         String text = null;
         if (Intent.ACTION_SEND.equals(i.getAction())) {
             CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
@@ -121,7 +125,13 @@ public class MainActivity extends Activity {
         }
     }
 
+    boolean openUpdate;
+
     void deliver() {
+        if (loaded && openUpdate && web != null) {
+            openUpdate = false;
+            web.loadUrl("javascript:(function(){var f=function(){if(window.secondLookOpenUpdate)window.secondLookOpenUpdate();else setTimeout(f,200)};f()})()");
+        }
         if (!loaded || pending == null || web == null) return;
         String enc = Uri.encode(pending).replace("'", "%27");
         pending = null;

@@ -140,6 +140,11 @@ def manifest(theme_id):
     # Lets the in-app updater hand a downloaded update to Android's installer (the user still confirms).
     x.start('uses-permission', [('name', T_STRING, 'android.permission.REQUEST_INSTALL_PACKAGES')])
     x.end('uses-permission')
+    # Background update check: restart its timer after a reboot, and notify about new versions.
+    x.start('uses-permission', [('name', T_STRING, 'android.permission.RECEIVE_BOOT_COMPLETED')])
+    x.end('uses-permission')
+    x.start('uses-permission', [('name', T_STRING, 'android.permission.POST_NOTIFICATIONS')])
+    x.end('uses-permission')
     x.start('application', [('label', T_STRING, 'Second Look'), ('icon', T_REF, IC_LAUNCHER),
                             ('theme', T_REF, theme_id), ('allowBackup', T_BOOL, 0),
                             ('hardwareAccelerated', T_BOOL, 0xffffffff)])
@@ -162,6 +167,12 @@ def manifest(theme_id):
             x.start('data', [('mimeType', T_STRING, m)]); x.end('data')
         x.end('intent-filter')
     x.end('activity')
+    x.start('receiver', [('name', T_STRING, PACKAGE + '.UpdateCheck'), ('exported', T_BOOL, 0xffffffff)])
+    x.start('intent-filter')
+    for a in ['android.intent.action.BOOT_COMPLETED', 'android.intent.action.MY_PACKAGE_REPLACED']:
+        x.start('action', [('name', T_STRING, a)]); x.end('action')
+    x.end('intent-filter')
+    x.end('receiver')
     x.start('provider', [('name', T_STRING, PACKAGE + '.UpdateFiles'), ('authorities', T_STRING, PACKAGE + '.updates'),
                          ('exported', T_BOOL, 0), ('grantUriPermissions', T_BOOL, 0xffffffff)])
     x.end('provider')

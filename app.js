@@ -2035,7 +2035,7 @@ import { renderLobby } from './app/views/online.js';
       } catch (err) { toast(err.message || 'Could not check for updates'); }
       b.disabled = false; b.textContent = 'Check for updates';
     };
-    initUpdater();
+    initUpdater({ toast });
   }
   $('setSheet').onclick = e => { if (e.target === $('setSheet')) $('setSheet').hidden = true; };
   $('goBtn').onclick = startReview;

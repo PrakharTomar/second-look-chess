@@ -133,3 +133,11 @@ textarea{width:100%;min-height:140px;border-radius:var(--r2);border:1px solid va
 .setgroup h3:first-of-type{margin-top:0}
 .switch input:checked+i::after{background:var(--on-accent)}
 .btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}
+/* What's new in an update */
+.updnotes{margin:var(--sp2) 0 var(--sp4);padding-inline-start:20px;display:grid;gap:8px;color:var(--t2);line-height:1.45}
+.updnotes li::marker{color:var(--accent)}
+#updSheet .cardhead{display:flex;align-items:center;gap:var(--sp2)}
+#updSheet .cardhead h2{flex:1;margin:0;font:600 var(--fs-18) var(--font-d)}
+#updSheet .x{border:0;background:none;color:var(--t3);font-size:22px;width:36px;height:36px;border-radius:var(--r2)}
+#updSheet .acts{display:flex;gap:var(--sp2);justify-content:flex-end}
+.upd .tx.link{border:0;background:none;text-align:start;color:inherit;padding:0;cursor:pointer}.upd .tx.link small{color:var(--accent)}.upd .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
