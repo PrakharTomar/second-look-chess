@@ -1275,10 +1275,10 @@ import { renderLobby } from './app/views/online.js';
 
   // ---------- settings sheet ----------
   function renderSettings() {
-    $('swUi').innerHTML = Object.entries(MODES).map(([k, t]) => `<input type="radio" name="sui" id="ui_${k}" value="${k}"${S.mode === k ? ' checked' : ''}><label for="ui_${k}"><span class="mini" style="grid-template-columns:1fr;background:${t.v.bg};border:1px solid ${t.v.border}"><span style="margin:10px 7px;border-radius:4px;background:${t.v.s2};border:1px solid ${t.v.border}"></span></span>${t.name}</label>`).join('');
-    $('swAccent').innerHTML = Object.entries(ACCENTS).map(([k, a]) => `<input type="radio" name="sac" id="ac_${k}" value="${k}"${S.accent === k ? ' checked' : ''}><label for="ac_${k}"><span class="mini" style="background:${(MODES[S.mode] || MODES.dark).scheme === 'light' ? a.light : a.dark}"></span>${a.name}</label>`).join('');
-    $('swBoard').innerHTML = Object.entries(BOARDS).map(([k, b]) => `<input type="radio" name="sbd" id="bd_${k}" value="${k}"${S.board === k ? ' checked' : ''}><label for="bd_${k}"><span class="mini"><i style="background:${b.l}"></i><i style="background:${b.d}"></i><i style="background:${b.d}"></i><i style="background:${b.l}"></i></span>${b.name}</label>`).join('');
-    $('swPieces').innerHTML = Object.entries(PIECE_SETS).map(([k, p]) => `<input type="radio" name="spc" id="pc_${k}" value="${k}"${S.pieces === k ? ' checked' : ''}><label for="pc_${k}"><span class="mini" style="grid-template-columns:1fr 1fr;background:var(--sq-l)"><i class="pv" style="width:28px;height:56px;background:${pieceUrl(k, 'w', 'N')} center/28px 28px no-repeat"></i><i class="pv" style="width:28px;height:56px;background:var(--sq-d) ${pieceUrl(k, 'b', 'N')} center/28px 28px no-repeat"></i></span>${p.name}</label>`).join('');
+    setHTML($('swUi'), Object.entries(MODES).map(([k, t]) => `<input type="radio" name="sui" id="ui_${k}" value="${k}"${S.mode === k ? ' checked' : ''}><label for="ui_${k}"><span class="mini" style="grid-template-columns:1fr;background:${t.v.bg};border:1px solid ${t.v.border}"><span style="margin:10px 7px;border-radius:4px;background:${t.v.s2};border:1px solid ${t.v.border}"></span></span>${t.name}</label>`).join(''));
+    setHTML($('swAccent'), Object.entries(ACCENTS).map(([k, a]) => `<input type="radio" name="sac" id="ac_${k}" value="${k}"${S.accent === k ? ' checked' : ''}><label for="ac_${k}"><span class="mini" style="background:${(MODES[S.mode] || MODES.dark).scheme === 'light' ? a.light : a.dark}"></span>${a.name}</label>`).join(''));
+    setHTML($('swBoard'), Object.entries(BOARDS).map(([k, b]) => `<input type="radio" name="sbd" id="bd_${k}" value="${k}"${S.board === k ? ' checked' : ''}><label for="bd_${k}"><span class="mini"><i style="background:${b.l}"></i><i style="background:${b.d}"></i><i style="background:${b.d}"></i><i style="background:${b.l}"></i></span>${b.name}</label>`).join(''));
+    setHTML($('swPieces'), Object.entries(PIECE_SETS).map(([k, p]) => `<input type="radio" name="spc" id="pc_${k}" value="${k}"${S.pieces === k ? ' checked' : ''}><label for="pc_${k}"><span class="mini" style="grid-template-columns:1fr 1fr;background:var(--sq-l)"><i class="pv" style="width:28px;height:56px;background:${pieceUrl(k, 'w', 'N')} center/28px 28px no-repeat"></i><i class="pv" style="width:28px;height:56px;background:var(--sq-d) ${pieceUrl(k, 'b', 'N')} center/28px 28px no-repeat"></i></span>${p.name}</label>`).join(''));
     $('sCc').value = S.ccUser || ''; $('sLi').value = S.liUser || '';
     $('sSrv').value = S.server || ''; $('sSrv').placeholder = DEFAULT_SERVER;
     $('sCoords').checked = S.coords; $('sLabels').checked = S.labels; $('sArrow').checked = S.arrow; $('sAnimate').checked = S.animate; $('sSound').checked = S.sound;
@@ -1810,7 +1810,10 @@ import { renderLobby } from './app/views/online.js';
       demo = true;
       for (const k of Object.keys(samples)) {
         try {
-          const rev = buildReview(parseGame(samples[k].pgn), samples[k].evals, openings);
+          const sm = samples[k];
+          // The sample games' puzzles are worked out ahead of time and shipped in samples.json.
+          if (sm.puzzles) { for (const p of sm.puzzles) list.push({ ...p, game: { white: sm.white, black: sm.black } }); continue; }
+          const rev = buildReview(parseGame(sm.pgn), sm.evals, openings);
           for (const p of puzzlesFrom(rev)) list.push({ ...p, game: { white: nameOf(rev.headers, 'w'), black: nameOf(rev.headers, 'b') } });
         } catch {}
       }
@@ -1919,8 +1922,24 @@ import { renderLobby } from './app/views/online.js';
 
   // ---------- events ----------
   $('bStart').onclick = first;
-  $('bPrev').onclick = () => step(-1);
-  $('bNext').onclick = () => step(1);
+  // Back and forward step once on press, then keep stepping while held.
+  function holdRepeat(btn, d) {
+    let delay = null, timer = null;
+    const stop = () => { clearTimeout(delay); clearInterval(timer); delay = timer = null; };
+    btn.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || btn.disabled) return;
+      e.preventDefault();
+      stop(); step(d);
+      delay = setTimeout(() => { timer = setInterval(() => { if (btn.disabled) return stop(); step(d); }, 110); }, 380);
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+    });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) btn.addEventListener(t, stop);
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+    // A click from the keyboard (Enter or Space) still steps once; pointer clicks were handled on press.
+    btn.addEventListener('click', e => { if (e.detail === 0) step(d); });
+  }
+  holdRepeat($('bPrev'), -1);
+  holdRepeat($('bNext'), 1);
   $('bEnd').onclick = last;
   $('bPlay').onclick = togglePlay;
   $('bFlip').onclick = () => { flipped = !flipped; drawSquares(); renderPlayers(); renderBoard(null); };
