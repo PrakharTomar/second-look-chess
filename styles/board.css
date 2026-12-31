@@ -191,3 +191,15 @@
 .line .m1{color:var(--t1);font-weight:600;background:var(--s2)}
 .cacts{display:grid;gap:var(--sp2)}
 .cacts #toAna{justify-self:start}
+
+/* Online game clocks */
+.player .clk{margin-inline-start:auto;font:600 var(--fs-18)/1 var(--font-d);padding:6px 10px;border-radius:var(--r2);background:var(--s2);color:var(--t2);min-width:76px;text-align:end;letter-spacing:.01em}
+.player .acc+.clk{margin-inline-start:var(--sp2)}
+.player .clk.run{background:var(--t1);color:var(--bg)}
+.player .clk.low.run{background:var(--danger);color:#fff}
+.player .clk.low:not(.run){color:var(--danger)}
+.player .offl{font-size:var(--fs-12);color:var(--warn, #e0a92b);border:1px solid currentColor;border-radius:999px;padding:1px 8px}
+.coach .warnline{color:var(--warn, #e0a92b);font-size:var(--fs-13)}
+.coach .offer{display:flex;align-items:center;gap:var(--sp2);flex-wrap:wrap;padding:var(--sp2) var(--sp3);background:var(--s2);border-radius:var(--r2);margin:var(--sp2) 0}
+.coach .offer span{flex:1;font-weight:500}
+.evalbar.off{opacity:.25}

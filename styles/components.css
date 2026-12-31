@@ -132,3 +132,4 @@ textarea{width:100%;min-height:140px;border-radius:var(--r2);border:1px solid va
 .setgroup h3{font:600 var(--fs-16) var(--font);margin:var(--sp6) 0 var(--sp3)}
 .setgroup h3:first-of-type{margin-top:0}
 .switch input:checked+i::after{background:var(--on-accent)}
+.btn.danger{background:var(--danger);color:#fff;border-color:var(--danger)}

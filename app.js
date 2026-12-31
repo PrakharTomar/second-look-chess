@@ -16,6 +16,8 @@ import { renderDashboard } from './app/views/dashboard.js';
 import { libraryShell, libraryRows, libFilters } from './app/views/library.js';
 import { renderStatsView } from './app/views/stats.js';
 import { MODES, ACCENTS } from './settings.js';
+import { createOnline, loadIdentity, transferCode, useTransferCode, DEFAULT_SERVER } from './app/online.js';
+import { renderLobby } from './app/views/online.js';
 
 {
   const $ = id => document.getElementById(id);
@@ -55,6 +57,11 @@ import { MODES, ACCENTS } from './settings.js';
   ];
   const play = { line: null, color: 'w', pick: 'w', level: 4, status: 'setup', result: '', reason: '', thinking: false };
   const prac = { list: null, i: 0, tries: 0, state: 'empty', streak: 0, hint: false, line: null };
+  // online play: the live game, and the lobby around it
+  const onl = { game: null, line: null, status: 'none', you: 'w', clocks: { w: 0, b: 0 }, at: 0, clockOn: false, firstBy: null, inc: 0, tc: '',
+    result: null, reason: '', drawOffer: null, oppOnline: true, rematch: null, delta: null, names: {}, ratings: {}, confirm: false };
+  const lob = { seeking: null, code: null, lobby: null, history: null, leaders: null };
+  let net = null, resumeLive = false;
   let pendingMeta = null;   // side, date and site of a game about to be reviewed
   let readyResolve; const ready = new Promise(r => { readyResolve = r; });
 
@@ -99,7 +106,7 @@ import { MODES, ACCENTS } from './settings.js';
   const BAD = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
   function view() {
     if (editing) return { fen: editFen, kind: 'edit' };
-    if (!line && (mode === 'play' || mode === 'practice' || mode === 'library')) return { fen: START, kind: 'idle' };
+    if (!line && (mode === 'play' || mode === 'practice' || mode === 'library' || mode === 'live')) return { fen: START, kind: 'idle' };
     if (line) {
       const m = line.moves[line.idx - 1] || null;
       return { fen: lineFen(line), move: m, cls: m && m.settled ? m.cls : null, pending: !!(m && !m.settled && S.live && !hidingEngine()), kind: 'line' };
@@ -203,7 +210,7 @@ import { MODES, ACCENTS } from './settings.js';
 
   // Puzzles and games against the engine hide its opinion until they are over.
   function hidingEngine() {
-    return (mode === 'practice' && prac.state === 'solve') || (mode === 'play' && play.status !== 'over');
+    return (mode === 'practice' && prac.state === 'solve') || (mode === 'play' && play.status !== 'over') || (mode === 'live' && onl.status === 'playing');
   }
   function arrowSvg(st) {
     if (!S.arrow || st.kind === 'edit' || hidingEngine()) return '';
@@ -238,6 +245,7 @@ import { MODES, ACCENTS } from './settings.js';
       else if (c) s = c.score;
       else if (st.stored) s = st.stored.score;
     }
+    $('evalbar').classList.toggle('off', mode === 'live' && onl.status === 'playing');
     const lab = $('evallab');
     if (!s) { $('evalfill').style.height = '50%'; lab.textContent = ''; return; }
     const w = winFromScore(s);
@@ -269,6 +277,11 @@ import { MODES, ACCENTS } from './settings.js';
       if (!line) return false;
       if (play.status === 'over') return true;
       return !play.thinking && line.idx === line.moves.length && currentFen().split(' ')[1] === play.color;
+    }
+    if (mode === 'live') {
+      if (!line) return false;
+      if (onl.status !== 'playing') return true;
+      return line === onl.line && line.idx === line.moves.length && currentFen().split(' ')[1] === onl.you && !!net && net.state === 'online';
     }
     return true;
   }
@@ -322,7 +335,12 @@ import { MODES, ACCENTS } from './settings.js';
       anaLine = { kind: 'ana', startFen: fen, base: null, moves: [], idx: 0 };
       mode = 'analysis'; line = anaLine; renderPlayers();
     }
+    if (line.kind === 'live' && onl.status !== 'playing') {
+      anaLine = { kind: 'ana', startFen: fen, base: null, moves: [], idx: 0 };
+      mode = 'analysis'; line = anaLine; renderPlayers(); setRoute('analysis'); showView('analysis');
+    }
     pushMove(line, m);
+    if (line.kind === 'live') sendLiveMove(m);
     sound(m);
     refresh({ move: m, dir: 1 });
     if (line.kind === 'ana') saveAnalysis();
@@ -436,8 +454,11 @@ import { MODES, ACCENTS } from './settings.js';
   function liveFollow() {
     if (!S.live || reviewing || editing || mode === 'library') return;
     if (mode === 'play' && play.status !== 'over') return;
+    if (mode === 'live' && onl.status === 'playing') return;
     if (mode === 'practice' && prac.state === 'solve') return;
-    const fen = currentFen();
+    let fen = currentFen();
+    // On a final position there is nothing to search, so judge the move that led to it instead.
+    if (terminalScore(fen)) { const m = view().move; if (m && m.fenBefore && !m.settled && !(evalCache.get(m.fenBefore)?.depth >= 12)) fen = m.fenBefore; }
     if (live.fen === fen && live.running) return;
     live.target = fen;
     if (live.running) { if (engine) engine.stop(); return; }
@@ -502,7 +523,7 @@ import { MODES, ACCENTS } from './settings.js';
   }
   function liveShow(fen) {
     labelLine();
-    if (fen !== currentFen()) return;
+    if (fen !== currentFen()) { if (terminalScore(currentFen())) { paintMark(view()); if (line) renderLineCard(); } return; }
     paintMark(view());
     renderEngine();
     const st = view();
@@ -588,13 +609,17 @@ import { MODES, ACCENTS } from './settings.js';
       h = play.color === 'w' ? { White: 'You', Black: bot } : { White: bot, Black: 'You' };
     }
     if (mode === 'practice' && prac.list && prac.list[prac.i]) { const g = prac.list[prac.i].game; h = { White: g.white, Black: g.black }; }
+    if (mode === 'live' && onl.line) h = { White: onl.names.w, Black: onl.names.b, WhiteElo: onl.ratings.w, BlackElo: onl.ratings.b };
     const row = c => {
       const elo = c === 'w' ? h.WhiteElo : h.BlackElo;
       const acc = mode === 'review' && R && R.accuracy[c] != null ? R.accuracy[c].toFixed(1) : '';
-      return `<span class="av"><i class="pc ${c}K" style="position:static;width:26px;height:26px"></i></span><span class="nm">${esc(nameOf(h, c))}</span>${elo && elo !== '?' ? `<span class="elo">${esc(elo)}</span>` : ''}${acc ? `<span class="acc" title="Accuracy">${acc}</span>` : ''}`;
+      const clk = mode === 'live' && onl.line ? `<span class="clk num" data-c="${c}"></span>` : '';
+      const off = mode === 'live' && onl.line && onl.status === 'playing' && c !== onl.you && !onl.oppOnline ? '<span class="offl">offline</span>' : '';
+      return `<span class="av"><i class="pc ${c}K" style="position:static;width:26px;height:26px"></i></span><span class="nm">${esc(nameOf(h, c))}</span>${elo && elo !== '?' ? `<span class="elo">${esc(elo)}</span>` : ''}${off}${acc ? `<span class="acc" title="Accuracy">${acc}</span>` : ''}${clk}`;
     };
     $('pTop').innerHTML = row(flipped ? 'w' : 'b');
     $('pBot').innerHTML = row(flipped ? 'b' : 'w');
+    tickClocks();
   }
 
   function countUp(el, to) {
@@ -784,9 +809,10 @@ import { MODES, ACCENTS } from './settings.js';
     $('lineCard').hidden = editing || !line || !(mode === 'review' || mode === 'analysis');
     $('posCard').hidden = mode !== 'analysis' || editing;
     $('playCard').hidden = mode !== 'play';
+    $('liveCard').hidden = mode !== 'live';
     $('pracCard').hidden = mode !== 'practice';
     $('libCard').hidden = mode !== 'library';
-    $('engineCard').hidden = editing || mode === 'library' || (mode === 'play' && play.status !== 'over') || (mode === 'practice' && (prac.state === 'solve' || prac.state === 'empty'));
+    $('engineCard').hidden = editing || mode === 'library' || (mode === 'play' && play.status !== 'over') || (mode === 'live' && onl.status !== 'over') || (mode === 'practice' && (prac.state === 'solve' || prac.state === 'empty'));
     $('editCard').hidden = !editing;
     setPtabs();
     $('bPlay').setAttribute('aria-label', mode === 'analysis' ? "Play the engine's best move" : 'Play through the game');
@@ -795,6 +821,7 @@ import { MODES, ACCENTS } from './settings.js';
     if (inReview && !line) renderComment();
     if (line && (mode === 'review' || mode === 'analysis')) renderLineCard();
     if (mode === 'play') renderPlayCard();
+    if (mode === 'live') renderLiveCard();
     if (mode === 'practice') renderPracCard();
     if (mode === 'library') renderLibrary();
     if (mode === 'analysis' && !editing) { const f = $('fen'); if (document.activeElement !== f) f.value = currentFen(); }
@@ -901,9 +928,10 @@ import { MODES, ACCENTS } from './settings.js';
     stopPlay(); preview = null; sel = null; editing = false;
     if (mode === 'analysis') anaLine = line || anaLine;
     mode = m;
-    line = m === 'analysis' ? anaLine : m === 'play' ? play.line : m === 'practice' ? prac.line : null;
+    line = m === 'analysis' ? anaLine : m === 'play' ? play.line : m === 'practice' ? prac.line : m === 'live' ? onl.line : null;
     if (m === 'practice') startPractice();
     if (m === 'play' && play.line) flipped = play.color === 'b';
+    if (m === 'live' && onl.line) flipped = onl.you === 'b';
     if (m === 'review' || m === 'analysis') { if (mode === 'review' && current && current.side) flipped = current.side === 'b'; }
     drawSquares(); renderPlayers(); refresh(null);
     if (routerReady) { showView(m); setRoute(m); }
@@ -917,7 +945,7 @@ import { MODES, ACCENTS } from './settings.js';
     const key = WORKSPACE.has(v) ? 'workspace' : v;
     document.querySelectorAll('[data-v]').forEach(sec => { sec.hidden = sec.dataset.v !== key; });
     document.querySelectorAll('[data-view]').forEach(a => {
-      const on = a.dataset.view === v || (a.dataset.view === 'more' && ['practice', 'library', 'stats', 'online', 'settings'].includes(v));
+      const on = a.dataset.view === v || (a.dataset.view === 'online' && v === 'live') || (a.dataset.view === 'more' && ['practice', 'library', 'stats', 'online', 'live', 'settings'].includes(v));
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $('topTitle').textContent = TITLES[v] || 'Second Look';
@@ -925,6 +953,7 @@ import { MODES, ACCENTS } from './settings.js';
     document.title = v === 'home' ? 'Second Look chess review' : `${TITLES[v]} · Second Look`;
   }
   function route(v) {
+    if (v === 'live' && !onl.line) { setRoute('online', true); v = 'online'; resumeLive = true; }
     if (WORKSPACE.has(v) || v === 'library') {
       if (v === 'practice' && mode !== 'practice') { prac.list = null; prac.line = null; }
       showView(v);
@@ -941,7 +970,7 @@ import { MODES, ACCENTS } from './settings.js';
   }
 
   // Panel tabs on phones: one group of the side panel at a time.
-  const PT_LABEL = { review: 'Coach', analysis: 'Position', play: 'Game', practice: 'Puzzle' };
+  const PT_LABEL = { review: 'Coach', analysis: 'Position', play: 'Game', practice: 'Puzzle', live: 'Game' };
   function setPtabs() {
     const has = {
       coach: true,
@@ -987,7 +1016,20 @@ import { MODES, ACCENTS } from './settings.js';
     const o = e.target.closest('[data-open]'); if (o) openFromLibrary(o.dataset.open);
   });
   function renderStats() { $('statsBody').innerHTML = renderStatsView(listGames(), S); }
-  function renderOnline() { $('onlineBody').innerHTML = '<div class="vhead"><div><h1>Play Online</h1><p>Online games need a game server. The plan comes to you first.</p></div></div>'; }
+  function renderOnline() {
+    if (!net) startNet();
+    if (net.state === 'idle') net.connect();
+    const focus = document.activeElement && document.activeElement.id;
+    const keep = {}; for (const id of ['oNewName', 'oJoin', 'oTheirs', 'oTc', 'oCol']) { const el = $(id); if (el) keep[id] = el.value; }
+    $('onlineBody').innerHTML = renderLobby({
+      state: net.state, me: net.me, lobby: lob.lobby, seeking: lob.seeking, code: lob.code, history: lob.history, leaders: lob.leaders,
+      transfer: transferCode(net.me), game: onl.status === 'playing' ? { status: 'playing', opp: onl.names[onl.you === 'w' ? 'b' : 'w'] } : null,
+    });
+    for (const [id, v] of Object.entries(keep)) { const el = $(id); if (el && v) el.value = v; }
+    if (focus && $(focus)) $(focus).focus();
+    const q = /[?&]join=(\d{6})/.exec(location.hash);
+    if (q && net.state === 'online') { history.replaceState(null, '', '#/online'); net.send({ t: 'join', code: q[1] }); }
+  }
   function openAnalysisAt(fen) {
     anaLine = { kind: 'ana', startFen: fen, base: null, moves: [], idx: 0 };
     saveAnalysis();
@@ -1216,6 +1258,7 @@ import { MODES, ACCENTS } from './settings.js';
     $('swBoard').innerHTML = Object.entries(BOARDS).map(([k, b]) => `<input type="radio" name="sbd" id="bd_${k}" value="${k}"${S.board === k ? ' checked' : ''}><label for="bd_${k}"><span class="mini"><i style="background:${b.l}"></i><i style="background:${b.d}"></i><i style="background:${b.d}"></i><i style="background:${b.l}"></i></span>${b.name}</label>`).join('');
     $('swPieces').innerHTML = Object.entries(PIECE_SETS).map(([k, p]) => `<input type="radio" name="spc" id="pc_${k}" value="${k}"${S.pieces === k ? ' checked' : ''}><label for="pc_${k}"><span class="mini" style="grid-template-columns:1fr 1fr;background:var(--sq-l)"><i class="pv" style="width:28px;height:56px;background:${pieceUrl(k, 'w', 'N')} center/28px 28px no-repeat"></i><i class="pv" style="width:28px;height:56px;background:var(--sq-d) ${pieceUrl(k, 'b', 'N')} center/28px 28px no-repeat"></i></span>${p.name}</label>`).join('');
     $('sCc').value = S.ccUser || ''; $('sLi').value = S.liUser || '';
+    $('sSrv').value = S.server || ''; $('sSrv').placeholder = DEFAULT_SERVER;
     $('sCoords').checked = S.coords; $('sLabels').checked = S.labels; $('sArrow').checked = S.arrow; $('sAnimate').checked = S.animate; $('sSound').checked = S.sound;
     const l = document.querySelector(`input[name=lines][value="${S.lines}"]`); if (l) l.checked = true;
     const d = document.querySelector(`input[name=ldepth][value="${S.liveDepth}"]`); if (d) d.checked = true;
@@ -1246,6 +1289,7 @@ import { MODES, ACCENTS } from './settings.js';
     else if (t.id === 'sSound') changeSetting('sound', t.checked);
     else if (t.id === 'sCc') changeSetting('ccUser', t.value.trim());
     else if (t.id === 'sLi') changeSetting('liUser', t.value.trim());
+    else if (t.id === 'sSrv') { const v = t.value.trim(); if (v && !/^https?:\/\/[^\s]+$/i.test(v)) return toast('Enter a full address that starts with https://'); changeSetting('server', v.replace(/\/+$/, '')); if (net) { lob.history = null; lob.leaders = null; net.reset(); } }
   });
 
   // ---------- small helpers: toast, burst ----------
@@ -1510,6 +1554,214 @@ import { MODES, ACCENTS } from './settings.js';
     openSheet(); setSrcTab('paste');
     startReview();
   }
+
+  // ---------- play online ----------
+  function startNet() {
+    net = createOnline({ server: () => S.server, onEvent: onNet });
+    // While a game is on, keep the clocks moving on screen.
+    setInterval(() => { if (mode === 'live' && onl.status === 'playing') tickClocks(); }, 200);
+    setInterval(() => { if (curView === 'online' && net.state === 'online') refreshLobby(); }, 15_000);
+  }
+  async function refreshLobby(all) {
+    try { lob.lobby = await net.get('/api/lobby'); } catch {}
+    if (all && net.me) {
+      try { lob.history = await net.get('/api/games?player=' + encodeURIComponent(net.me.id)); } catch { lob.history = lob.history || []; }
+      try { lob.leaders = await net.get('/api/leaderboard'); } catch { lob.leaders = lob.leaders || []; }
+    }
+    if (curView === 'online') renderOnline();
+  }
+  function onNet(t, m) {
+    if (t === 'state') { if (curView === 'online') renderOnline(); if (mode === 'live') renderPanels(); return; }
+    if (t === 'welcome') {
+      lob.seeking = m.seeking || null;
+      if (m.game) loadOnlineGame(m.game, resumeLive && curView === 'online');
+      else if (onl.status === 'playing') { onl.status = 'over'; onl.reason = 'the server lost this game'; if (mode === 'live') refresh(null); }
+      resumeLive = false;
+      refreshLobby(true);
+      return;
+    }
+    if (t === 'me') return renderOnline();
+    if (t === 'seeking') { lob.seeking = m.tc; return renderOnline(); }
+    if (t === 'code') { lob.code = m; return renderOnline(); }
+    if (t === 'error') { toast(m.msg || 'The game server could not do that.'); if (m.msg && /code/.test(m.msg)) lob.code = null; return renderOnline(); }
+    if (t === 'start') {
+      lob.seeking = null; lob.code = null;
+      loadOnlineGame(m.game, true);
+      if (S.sound) playMove('check');
+      return;
+    }
+    if (!onl.game || m.gid && m.gid !== onl.game) return;
+    if (t === 'sync') return loadOnlineGame(m.game, false);
+    if (t === 'move') {
+      const l = onl.line;
+      if (m.ply === l.moves.length + 1) {
+        const fen = lineFen(l, l.moves.length);
+        const mv = makeMoveObj(fen, m.uci.slice(0, 2), m.uci.slice(2, 4), m.uci[4]);
+        if (!mv) return net.send({ t: 'sync', gid: onl.game });
+        const atEnd = l.idx === l.moves.length;
+        l.moves.push(mv);
+        if (atEnd) l.idx = l.moves.length;
+        sound(mv);
+        if (line === l) { if (atEnd) renderBoard({ move: mv, dir: 1 }); }
+      } else if (m.ply !== l.moves.length) return net.send({ t: 'sync', gid: onl.game });
+      onl.clocks = m.clocks; onl.at = performance.now(); onl.clockOn = m.clockOn; onl.drawOffer = m.drawOffer || null; onl.firstBy = null;
+      if (onl.clockOn === false) onl.firstBy = performance.now() + 30_000;
+      if (line === l) { renderPanels(); moveCursor(); tickClocks(); }
+      return;
+    }
+    if (t === 'draw') { onl.drawOffer = m.by; if (m.by && m.by !== onl.you) toast(`${onl.names[m.by]} offers a draw`); if (mode === 'live') renderPanels(); return; }
+    if (t === 'opp') { onl.oppOnline = m.online; if (mode === 'live') { renderPlayers(); renderPanels(); } return; }
+    if (t === 'rematch') { onl.rematch = 'them'; if (mode === 'live') renderPanels(); else toast(`${onl.names[onl.you === 'w' ? 'b' : 'w']} wants a rematch`); return; }
+    if (t === 'rematch-sent') { onl.rematch = 'me'; if (mode === 'live') renderPanels(); return; }
+    if (t === 'end') {
+      onl.status = 'over'; onl.result = m.result; onl.reason = m.reason; onl.clocks = m.clocks; onl.at = performance.now(); onl.delta = m.delta;
+      onl.drawOffer = null; onl.confirm = false;
+      if (m.result) onl.newRatings = m.ratings;
+      const won = m.result && ((m.result === '1-0') === (onl.you === 'w'));
+      if (won && onl.line.moves.length) setTimeout(() => burst(onl.line.moves[onl.line.moves.length - 1].to, 'brilliant'), 300);
+      if (mode === 'live') { refresh(null); renderPlayers(); } else toast(m.result ? `Your online game ended: ${m.result}` : 'Your online game was aborted');
+      setTimeout(() => refreshLobby(true), 1200);
+    }
+  }
+  function loadOnlineGame(g, go) {
+    const l = { kind: 'live', startFen: START, base: null, moves: [], idx: 0 };
+    let fen = START;
+    for (const u of g.moves) { const mv = makeMoveObj(fen, u.slice(0, 2), u.slice(2, 4), u[4]); if (!mv) break; l.moves.push(mv); fen = mv.fenAfter; }
+    l.idx = l.moves.length;
+    const same = onl.game === g.id && onl.line;
+    if (same && onl.line.idx < onl.line.moves.length) l.idx = Math.min(onl.line.idx, l.moves.length);
+    Object.assign(onl, {
+      game: g.id, line: l, status: g.status === 'playing' ? 'playing' : 'over', you: g.you || 'w', clocks: g.clocks, at: performance.now(),
+      clockOn: g.clockOn, firstBy: g.clockOn ? null : performance.now() + Math.max(0, (g.firstMoveBy || 0) - Date.now()),
+      inc: +(String(g.tc).split('+')[1] || 0) * 1000, tc: g.tc, result: null, reason: '', drawOffer: g.drawOffer || null,
+      oppOnline: g.you === 'w' ? g.black.online : g.white.online, rematch: null, delta: null, newRatings: null, confirm: false,
+      names: { w: g.white.name, b: g.black.name }, ratings: { w: g.white.rating, b: g.black.rating },
+    });
+    if (go || mode === 'live') {
+      sel = null;
+      if (mode === 'live') { line = l; flipped = onl.you === 'b'; drawSquares(); renderPlayers(); refresh(null); showView('live'); setRoute('live'); }
+      else { setMode('live'); }
+    } else if (curView === 'online') renderOnline();
+  }
+  function sendLiveMove(m) {
+    const side = m.color, now = performance.now();
+    if (onl.clockOn) { onl.clocks[side] = Math.max(0, onl.clocks[side] - (now - onl.at)) + onl.inc; }
+    else if (side === 'b') { onl.clockOn = true; }
+    onl.at = now; onl.firstBy = onl.clockOn ? null : now + 30_000;
+    if (onl.drawOffer && onl.drawOffer !== onl.you) onl.drawOffer = null;
+    onl.confirm = false;
+    net.send({ t: 'move', gid: onl.game, uci: m.uci, ply: onl.line.moves.length - 1 });
+  }
+  const fmtClock = ms => {
+    ms = Math.max(0, ms);
+    if (ms < 10_000) return (ms / 1000).toFixed(1);
+    const t = Math.ceil(ms / 1000), h = Math.floor(t / 3600), mm = Math.floor(t / 60) % 60, ss = t % 60;
+    return (h ? h + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(ss).padStart(2, '0');
+  };
+  function clockLeft(c) {
+    if (!onl.line) return 0;
+    const turn = lineFen(onl.line, onl.line.moves.length).split(' ')[1];
+    let v = onl.clocks[c];
+    if (onl.status === 'playing' && onl.clockOn && c === turn) v -= performance.now() - onl.at;
+    return v;
+  }
+  function tickClocks() {
+    if (mode !== 'live' || !onl.line) return;
+    const turn = lineFen(onl.line, onl.line.moves.length).split(' ')[1];
+    document.querySelectorAll('.clk[data-c]').forEach(el => {
+      const c = el.dataset.c, left = clockLeft(c);
+      const txt = fmtClock(left);
+      if (el.textContent !== txt) el.textContent = txt;
+      el.classList.toggle('run', onl.status === 'playing' && c === turn);
+      el.classList.toggle('low', onl.status === 'playing' && left < 20_000);
+    });
+    const fm = $('firstMove');
+    if (fm) { const s = onl.firstBy ? Math.max(0, Math.ceil((onl.firstBy - performance.now()) / 1000)) : 0; fm.textContent = s ? `${s}s` : ''; }
+  }
+  function renderLiveCard() {
+    const box = $('liveCard');
+    if (!onl.line) { box.innerHTML = ''; return; }
+    const opp = onl.names[onl.you === 'w' ? 'b' : 'w'];
+    if (onl.status === 'over') {
+      const r = onl.result, won = r && ((r === '1-0') === (onl.you === 'w'));
+      const t = !r ? 'Game aborted' : r === '1/2-1/2' ? 'Draw' : won ? 'You won' : `${opp} won`;
+      const cls = !r || r === '1/2-1/2' ? 'forced' : won ? 'excellent' : 'blunder';
+      const d = onl.delta && onl.delta[onl.you];
+      box.style.setProperty('--tone', tone(cls));
+      box.innerHTML = `<div class="in"><h2 class="big">${esc(t)}</h2>
+        <p>${r ? `By ${esc(onl.reason)}.` : esc(onl.reason === 'aborted' ? 'Nobody loses rating for an aborted game.' : onl.reason)}${d ? ` Your rating ${d > 0 ? 'rises' : 'drops'} by ${Math.abs(d)} to ${onl.newRatings[onl.you]}.` : ''}</p>
+        <div class="row">${r ? '<button class="btn primary" type="button" id="oReview">Review this game</button>' : ''}
+          <button class="btn" type="button" id="oRematch"${onl.rematch === 'me' || !onl.oppOnline ? ' disabled' : ''}>${onl.rematch === 'them' ? 'Accept rematch' : onl.rematch === 'me' ? 'Rematch asked' : 'Rematch'}</button>
+          <button class="btn" type="button" id="oLobby">New opponent</button></div>
+        ${r ? '<p class="muted">Move the pieces to explore the final position.</p>' : ''}</div>`;
+      return;
+    }
+    const conn = net && net.state === 'online';
+    const yourTurn = lineFen(onl.line, onl.line.moves.length).split(' ')[1] === onl.you;
+    const atEnd = line === onl.line && onl.line.idx === onl.line.moves.length;
+    const early = onl.line.moves.length < 2;
+    const title = !conn ? 'Reconnecting' : !atEnd ? 'Viewing an earlier move' : yourTurn ? 'Your move' : `${opp} to move`;
+    const offerIn = onl.drawOffer && onl.drawOffer !== onl.you;
+    box.style.setProperty('--tone', 'var(--accent)');
+    box.innerHTML = `<div class="in"><h2 class="big">${esc(title)}${!conn ? '<span class="think"><i></i><i></i><i></i></span>' : ''}</h2>
+      <p>${esc(onl.tc)} · you have ${onl.you === 'w' ? 'White' : 'Black'}${!onl.clockOn ? ` · first move <b id="firstMove" class="num"></b>` : ''}</p>
+      ${!onl.oppOnline ? `<p class="warnline">${esc(opp)} lost connection. If they don't come back within 90 seconds, you win.</p>` : ''}
+      ${offerIn ? `<div class="offer"><span>${esc(opp)} offers a draw</span><button class="btn sm primary" type="button" id="oAccept">Accept</button><button class="btn sm" type="button" id="oDecline">Decline</button></div>` : ''}
+      <div class="row">
+        ${early ? '<button class="btn" type="button" id="oAbort">Abort</button>' : `<button class="btn" type="button" id="oDraw"${onl.drawOffer === onl.you ? ' disabled' : ''}>${onl.drawOffer === onl.you ? 'Draw offered' : 'Offer a draw'}</button>
+        <button class="btn${onl.confirm ? ' danger' : ''}" type="button" id="oResign">${onl.confirm ? 'Tap again to resign' : 'Resign'}</button>`}
+      </div></div>`;
+    tickClocks();
+  }
+  $('liveCard').addEventListener('click', e => {
+    const id = e.target.closest('button')?.id; if (!id) return;
+    const gid = onl.game;
+    if (id === 'oAbort') net.send({ t: 'abort', gid });
+    if (id === 'oDraw') { net.send({ t: 'draw', gid }); onl.drawOffer = onl.you; renderPanels(); }
+    if (id === 'oAccept') net.send({ t: 'draw', gid });
+    if (id === 'oDecline') { net.send({ t: 'decline', gid }); onl.drawOffer = null; renderPanels(); }
+    if (id === 'oResign') { if (onl.confirm) net.send({ t: 'resign', gid }); else { onl.confirm = true; renderPanels(); setTimeout(() => { if (onl.confirm) { onl.confirm = false; if (mode === 'live') renderPanels(); } }, 4000); } }
+    if (id === 'oRematch') net.send({ t: 'rematch', gid });
+    if (id === 'oLobby') { setRoute('online'); route('online'); }
+    if (id === 'oReview') reviewOnline();
+  });
+  function reviewOnline() {
+    const [base, inc] = onl.tc.split('+').map(Number);
+    const d = new Date(), date = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+    const pgn = pgnFromLine(onl.line, { Event: 'Second Look online game', Site: 'Second Look', Date: date, White: onl.names.w, Black: onl.names.b, Result: onl.result, WhiteElo: onl.ratings.w, BlackElo: onl.ratings.b, TimeControl: `${base * 60}+${inc}`, Termination: onl.reason });
+    openReviewPgn(pgn, { side: onl.you, date: Date.now(), site: 'online', speed: null });
+  }
+  function openReviewPgn(pgn, meta) {
+    pendingMeta = meta;
+    $('pgn').value = pgn;
+    mode = 'review'; line = null;
+    openSheet(); setSrcTab('paste');
+    startReview();
+  }
+  $('onlineBody').addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || !net) return;
+    if (b.dataset.seek) { if (lob.seeking === b.dataset.seek) net.send({ t: 'cancel' }); else net.send({ t: 'seek', tc: b.dataset.seek }); return; }
+    if (b.dataset.review) {
+      const g = (lob.history || []).find(x => x.id === b.dataset.review); if (!g) return;
+      return openReviewPgn(g.pgn, { side: g.white_id === net.me.id ? 'w' : 'b', date: Date.parse(g.ended_at) || Date.now(), site: 'online', speed: null });
+    }
+    const a = b.dataset.o;
+    const copy = async v => { try { await navigator.clipboard.writeText(v); toast('Copied'); } catch { toast('Select the code and copy it'); } };
+    if (a === 'retry') { net.tries = 0; net.connect(); }
+    if (a === 'resume') { setMode('live'); }
+    if (a === 'cancel') { net.send({ t: 'cancel' }); lob.code = null; lob.seeking = null; renderOnline(); }
+    if (a === 'challenge') net.send({ t: 'challenge', tc: $('oTc').value, color: $('oCol').value });
+    if (a === 'join') { const c = $('oJoin').value.replace(/\D/g, ''); if (c.length !== 6) return toast('The code has 6 digits'); net.send({ t: 'join', code: c }); }
+    if (a === 'copy' && lob.code) copy(lob.code.code);
+    if (a === 'copymine') copy(transferCode(net.me));
+    if (a === 'rename') { const n = $('oNewName').value.trim(); if (n.length < 2) return toast('Pick a name of 2 to 20 letters'); net.send({ t: 'name', name: n }); $('oNewName').value = ''; }
+    if (a === 'usecode') {
+      if (onl.status === 'playing') return toast('Finish your game first');
+      if (!useTransferCode($('oTheirs').value)) return toast('That code doesn\u2019t look right');
+      lob.history = null; lob.leaders = null; net.reset(); toast('Switching to your other device\u2019s player');
+    }
+  });
+  $('onlineBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'oJoin') e.target.closest('.orow').querySelector('[data-o=join]').click(); });
 
   // ---------- practice ----------
   const SOLVED_KEY = 'secondlook.solved';

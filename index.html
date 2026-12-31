@@ -21,7 +21,7 @@
     <a href="#/" data-view="home" title="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg><span class="lbl">Home</span></a>
     <a href="#/review" data-view="review" title="Game Review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4H6v16h12V8z"/><path d="M14 4v4h4M9 14l2 2 4-4"/></svg><span class="lbl">Game Review</span></a>
     <a href="#/analysis" data-view="analysis" title="Analysis Board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 12h16M12 4v16"/><path d="M4 4h8v8H4zM12 12h8v8h-8z" fill="currentColor" stroke="none" opacity=".35"/></svg><span class="lbl">Analysis Board</span></a>
-    <a href="#/online" data-view="online" title="Play Online"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/></svg><span class="lbl">Play Online</span><span class=soon>Soon</span></a>
+    <a href="#/online" data-view="online" title="Play Online"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/></svg><span class="lbl">Play Online</span></a>
     <a href="#/play" data-view="play" title="Play Computer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg><span class="lbl">Play Computer</span></a>
     <a href="#/practice" data-view="practice" title="Practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span class="lbl">Practice</span></a>
     <a href="#/library" data-view="library" title="Game Library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17.2 5.2l2.8.7-3.6 14.3-2.8-.7"/></svg><span class="lbl">Game Library</span></a>
@@ -74,6 +74,7 @@
           <div class="card coach" id="comment" data-tab="coach" aria-live="polite"></div>
           <div class="card coach" id="lineCard" data-tab="coach" hidden></div>
           <div class="card coach" id="playCard" data-tab="coach" hidden></div>
+          <div class="card coach" id="liveCard" data-tab="coach" hidden></div>
           <div class="card coach" id="pracCard" data-tab="coach" hidden></div>
     <div class="card coach" id="editCard" data-tab="coach" hidden>
       <div class="cardhead"><h2>Set up a position</h2></div>
@@ -155,6 +156,10 @@
     <input class="text" id="sCc" autocomplete="off" autocapitalize="off" spellcheck="false">
     <label class="lbl2" for="sLi">Lichess username</label>
     <input class="text" id="sLi" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <h3>Online play</h3>
+    <label class="lbl2" for="sSrv" style="margin-top:0">Game server</label>
+    <input class="text" id="sSrv" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+    <p class="muted" style="margin-top:6px">Leave this empty to use the Second Look server. Change it only if you run your own.</p>
     <h3>Engine</h3>
     <span class="lbl2" id="linesLbl" style="margin-top:0">Live engine lines</span>
     <div class="seg" role="radiogroup" aria-labelledby="linesLbl" style="grid-template-columns:repeat(4,minmax(0,1fr))">
@@ -211,7 +216,7 @@
     <a href="#/practice" data-view="practice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg><span>Practice</span></a>
     <a href="#/library" data-view="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17.2 5.2l2.8.7-3.6 14.3-2.8-.7"/></svg><span>Game Library</span></a>
     <a href="#/stats" data-view="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg><span>Statistics</span></a>
-    <a href="#/online" data-view="online"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/></svg><span>Play Online</span><span class="soon">Soon</span></a>
+    <a href="#/online" data-view="online"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.8 5.2 3.8 8.5s-1.2 6.1-3.8 8.5c-2.6-2.4-3.8-5.2-3.8-8.5S9.4 5.9 12 3.5z"/></svg><span>Play Online</span></a>
     <a href="#/settings" data-view="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a>
   </div>
 </div>

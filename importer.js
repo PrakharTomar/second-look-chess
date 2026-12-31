@@ -4,9 +4,10 @@
 
 const bridged = () => !!(window.AndroidBridge && window.AndroidBridge.httpStart);
 // On the web, the browser fetches the public game APIs directly (both allow it). That works on the
-// GitHub Pages site; pages served with a strict content policy, like the claude.ai preview, cannot.
-const webImport = () => typeof location !== 'undefined' && location.protocol === 'https:' && /\.github\.io$/i.test(location.hostname)
-  || typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+// GitHub Pages or Vercel site; pages served with a strict content policy, like the claude.ai preview, cannot.
+const webImport = () => typeof location !== 'undefined' && (
+  (location.protocol === 'https:' && !/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/i.test(location.hostname))
+  || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
 export const canImport = () => bridged() || webImport();
 export const validUser = u => /^[A-Za-z0-9_-]{2,30}$/.test(u);
 const sleep = ms => new Promise(r => setTimeout(r, ms));

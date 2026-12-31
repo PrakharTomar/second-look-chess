@@ -4,7 +4,7 @@ import { outcomeOf, myAccuracy } from './dashboard.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtDate = t => { try { return new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return ''; } };
-const SITE = { chesscom: 'Chess.com', lichess: 'Lichess' };
+const SITE = { chesscom: 'Chess.com', lichess: 'Lichess', online: 'Online' };
 const SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'daily', 'correspondence', 'computer'];
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 
@@ -24,7 +24,7 @@ export function libraryShell(games) {
   return `<div class="ltools">
       <input class="text" id="libQ" type="search" placeholder="Search opponent or opening" aria-label="Search games" value="${esc(libFilters.q)}">
       ${seg('result', [['all', 'All'], ['win', 'Won'], ['draw', 'Drawn'], ['loss', 'Lost']], libFilters.result)}
-      ${seg('site', [['all', 'Any site'], ['chesscom', 'Chess.com'], ['lichess', 'Lichess'], ['other', 'Other']], libFilters.site)}
+      ${seg('site', [['all', 'Any site'], ['chesscom', 'Chess.com'], ['lichess', 'Lichess'], ['online', 'Online'], ['other', 'Other']], libFilters.site)}
       ${speeds.length ? seg('speed', [['all', 'Any speed'], ...speeds.map(s => [s, cap(s)])], libFilters.speed) : ''}
       <button class="btn sm" type="button" id="libImport">Import games</button>
     </div>

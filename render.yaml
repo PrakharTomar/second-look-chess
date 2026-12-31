@@ -1,0 +1,19 @@
+# Render blueprint for the Second Look game server (online play).
+services:
+  - type: web
+    name: second-look-server
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: server
+    buildCommand: npm install --omit=dev
+    startCommand: node index.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SUPABASE_URL
+        value: https://bfkpyhjcdpsfhjicrunn.supabase.co
+      - key: SUPABASE_SECRET_KEY
+        sync: false

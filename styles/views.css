@@ -148,3 +148,52 @@
 .stable tr:last-child td{border-bottom:0}
 .stable .r{text-align:end}
 @media(max-width:899px){.sgrid{grid-template-columns:minmax(0,1fr)}.snums{grid-template-columns:repeat(2,minmax(0,1fr))}.snums b{font-size:var(--fs-24)}}
+
+/* Play Online lobby */
+.vhead>div:first-child{flex:1;min-width:0}
+.conn{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-13);color:var(--t2);padding:6px 12px;border:1px solid var(--border);border-radius:999px;max-width:min(60vw,420px)}
+.conn i{width:8px;height:8px;border-radius:50%;background:var(--t3);flex:none}
+.conn.ok i{background:var(--ok)}.conn.wait i{background:var(--warn, #e0a92b);animation:pulse 1.2s infinite}.conn.bad i{background:var(--danger)}
+@keyframes pulse{50%{opacity:.35}}
+.spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--s3);border-top-color:var(--t1);animation:spin .8s linear infinite;display:inline-block;vertical-align:middle;flex:none}
+.spin.sm{width:11px;height:11px;border-width:2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin,.conn.wait i{animation:none}}
+.owait{display:flex;flex-direction:column;align-items:center;gap:var(--sp3);text-align:center;padding:var(--sp6) var(--sp4)}
+.owait p{color:var(--t2);max-width:420px;margin:0}
+.obanner{display:flex;align-items:center;gap:var(--sp3);padding:var(--sp3) var(--sp4);border:1px solid var(--t1);border-radius:var(--r3);margin-bottom:var(--sp3);flex-wrap:wrap}
+.obanner span{flex:1;font-weight:500}
+.ogrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:var(--sp3);align-items:start}
+.opanel{background:var(--s1);border:1px solid var(--border);border-radius:var(--r3);padding:var(--sp4);min-width:0}
+.opanel p{margin:var(--sp2) 0}
+.oquick{grid-row:span 2}
+.otcs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp2)}
+.otc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:88px;border:1px solid var(--border);border-radius:var(--r3);background:var(--s2);color:var(--t1);transition:background var(--t-fast),border-color var(--t-fast)}
+.otc b{font:600 var(--fs-24)/1 var(--font-d)}
+.otc small{font-size:var(--fs-12);color:var(--t3);display:inline-flex;align-items:center;gap:6px}
+.otc:hover{border-color:var(--t3)}
+.otc.on{background:var(--t1);color:var(--bg);border-color:var(--t1)}
+.otc.on small{color:var(--bg)}.otc.on .spin{border-color:rgba(127,127,127,.35);border-top-color:var(--bg)}
+.otc .waiting{position:absolute;top:6px;right:6px;font-style:normal;font-size:10px;color:var(--ok);font-weight:600}
+.orow{display:flex;gap:var(--sp2);margin-top:var(--sp2);flex-wrap:wrap}
+.orow .text{flex:1 1 140px;min-width:0}
+.ocode{display:flex;align-items:center;gap:var(--sp3);margin:var(--sp2) 0}
+.ocode b{font:600 var(--fs-32)/1 var(--font-d);letter-spacing:.12em}
+.whoami{display:flex;align-items:center;gap:var(--sp3);margin-bottom:var(--sp2)}
+.whoami>div:first-child{flex:1;min-width:0}
+.whoami b{display:block;font:600 var(--fs-18) var(--font-d);overflow:hidden;text-overflow:ellipsis}
+.whoami .r{text-align:end}.whoami .r b{font-size:var(--fs-24)}
+.whoami small{color:var(--t3);font-size:var(--fs-12)}
+.odev{margin-top:var(--sp3);border-top:1px solid var(--border);padding-top:var(--sp3)}
+.odev summary{cursor:pointer;font-weight:500;color:var(--t2);min-height:32px;display:flex;align-items:center}
+.ohist{display:flex;align-items:center;gap:var(--sp3);min-height:48px;border-bottom:1px solid var(--border)}
+.ohist:last-child{border-bottom:0}
+.ohist .t{flex:1;min-width:0;display:grid}
+.ohist small{color:var(--t3);font-size:var(--fs-12)}
+.olead{margin:0;padding:0;list-style:none;counter-reset:r}
+.olead li{display:flex;gap:var(--sp3);align-items:center;min-height:36px;border-bottom:1px solid var(--border);counter-increment:r}
+.olead li::before{content:counter(r);width:20px;color:var(--t3);font-size:var(--fs-12)}
+.olead li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.olead li.me span{font-weight:600}
+.olead li:last-child{border-bottom:0}
+@media(max-width:899px){.ogrid{grid-template-columns:minmax(0,1fr)}.oquick{grid-row:auto;order:-1}.otc{min-height:72px}.otc b{font-size:var(--fs-18)}.vhead{flex-wrap:wrap}.conn{max-width:100%}}

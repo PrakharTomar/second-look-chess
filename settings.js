@@ -45,7 +45,7 @@ export const BOARDS = {
 export const DEFAULTS = {
   mode: 'black', accent: 'mono', board: 'ash', pieces: 'classic',
   coords: true, animate: true, sound: true, labels: true, arrow: true,
-  depth: '14', lines: 3, liveDepth: 20, live: true, ccUser: '', liUser: '',
+  depth: '14', lines: 3, liveDepth: 20, live: true, ccUser: '', liUser: '', server: '',
 };
 
 const KEY = 'secondlook.settings';

@@ -1,0 +1,12 @@
+{
+  "name": "second-look-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Game server for Second Look online play: pairing, move checks and clocks.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "main": "index.js",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node index.js", "test": "node test.js" },
+  "dependencies": { "chess.js": "1.4.0", "ws": "8.18.3" }
+}

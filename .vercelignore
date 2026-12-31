@@ -1,0 +1,6 @@
+server/
+android/
+dist/
+render.yaml
+*.md
+!README.md
