@@ -1878,7 +1878,7 @@ import { renderLobby } from './app/views/online.js';
     const list = prac.list || [];
     if (prac.state === 'empty' || !list.length) {
       box.style.setProperty('--tone', 'var(--accent)');
-      setHTML(box, `<div class="in"><h2 class="big">Practice</h2><p>Every mistake, miss and blunder from your reviewed games becomes a puzzle here: find the move you missed.</p><div class="row"><button class="btn primary" type="button" id="prImport">Import my games</button><button class="btn" type="button" id="prNew">Review a game</button></div></div>`);
+      setHTML(box, `<div class="in"><h2 class="big">Puzzles</h2><p>Every mistake, miss and blunder from your reviewed games becomes a puzzle here: find the move you missed.</p><div class="row"><button class="btn primary" type="button" id="prImport">Import my games</button><button class="btn" type="button" id="prNew">Review a game</button></div></div>`);
       return;
     }
     const p = list[prac.i];
