@@ -600,7 +600,7 @@ import { renderLobby } from './app/views/online.js';
       sans.forEach((s, j) => {
         const white = (turn === 'w') === (j % 2 === 0);
         if (white) txt += `<span class="mn">${n}.</span>`; else if (j === 0) txt += `<span class="mn">${n}…</span>`;
-        txt += `<button type="button" class="${j === 0 ? 'm1' : ''}" data-epv="${k}:${j}">${esc(s.san)}</button>`;
+        txt += `<button type="button" class="c${s.color}${j === 0 ? ' m1' : ''}" data-epv="${k}:${j}">${esc(s.san)}</button>`;
         if (!white) n++;
       });
       const w = winFromScore(l.score) >= 50;
@@ -706,7 +706,7 @@ import { renderLobby } from './app/views/online.js';
       box.style.setProperty('--tone', 'var(--best)');
       box.innerHTML = `<div class="in"><div class="head">${badge('best')}<h3>Engine line</h3></div>
         <p>Playing through the engine's best continuation ${esc(preview.label)}. Tap a move, use the arrows, or move a piece to branch off.</p>
-        <div class="line">${preview.line.map((s, k) => `<button type="button" data-pv="${k}" class="${k === preview.idx ? 'on' : ''}">${esc(s.san)}</button>`).join('')}</div>
+        <div class="line">${preview.line.map((s, k) => `<button type="button" data-pv="${k}" class="c${s.color}${k === preview.idx ? ' on' : ''}">${esc(s.san)}</button>`).join('')}</div>
         <button class="btn" type="button" id="pvBack">Back to the game</button></div>`;
       return;
     }
@@ -727,16 +727,16 @@ import { renderLobby } from './app/views/online.js';
     // Better was: the engine's best move in the position before, with its line.
     const notBest = m.best && m.best !== m.uci && !['book', 'forced'].includes(m.cls);
     if (notBest && m.bestLine.length) {
-      h += `<section class="cs"><h4>Better was</h4><div class="line">${m.bestLine.map((x, k) => `<button type="button" data-line="${k}" class="${k ? '' : 'm1'}">${esc(x.san)}</button>`).join('')}</div></section>`;
+      h += `<section class="cs"><h4>Better was</h4><div class="line">${m.bestLine.map((x, k) => `<button type="button" data-line="${k}" class="c${x.color}${k ? '' : ' m1'}">${esc(x.san)}</button>`).join('')}</div></section>`;
     } else if (m.bestLine.length > 1) {
-      h += `<section class="cs"><h4>Engine line</h4><div class="line">${m.bestLine.slice(0, 8).map((x, k) => `<button type="button" data-line="${k}">${esc(x.san)}</button>`).join('')}</div></section>`;
+      h += `<section class="cs"><h4>Engine line</h4><div class="line">${m.bestLine.slice(0, 8).map((x, k) => `<button type="button" data-line="${k}" class="c${x.color}">${esc(x.san)}</button>`).join('')}</div></section>`;
     }
     // The reply to watch: the opponent's best answer after this move, from the engine.
     const after = R.evals[cur];
     if (['mistake', 'miss', 'blunder'].includes(m.cls) && after && after.best && !terminalScore(m.fenAfter)) {
       const pv = after.lines && after.lines[0] ? after.lines[0].pv : [after.best];
       const t = pvToSan(m.fenAfter, pv, 6);
-      if (t.length) h += `<section class="cs threat"><h4>The reply to watch</h4><p>${opp} can answer with <b>${esc(t[0].san)}</b>${after.score ? ` (${esc(scoreText(after.score))})` : ''}.</p><div class="line">${t.map((x, k) => `<button type="button" data-threat="${k}">${esc(x.san)}</button>`).join('')}</div></section>`;
+      if (t.length) h += `<section class="cs threat"><h4>The reply to watch</h4><p>${opp} can answer with <b>${esc(t[0].san)}</b>${after.score ? ` (${esc(scoreText(after.score))})` : ''}.</p><div class="line">${t.map((x, k) => `<button type="button" data-threat="${k}" class="c${x.color}">${esc(x.san)}</button>`).join('')}</div></section>`;
     }
     if (TIP[m.cls]) h += `<section class="cs"><h4>Tip</h4><p>${TIP[m.cls]}</p></section>`;
     box.innerHTML = h + `<div class="cacts">${keyNav()}<button class="btn sm ghost" type="button" id="toAna">Open in Analysis Board</button></div></div>`;
@@ -779,7 +779,7 @@ import { renderLobby } from './app/views/online.js';
       l.moves.forEach((mv, k) => {
         if (mv.color === 'w') txt += `<span class="num">${n}.</span>`;
         else if (k === 0) txt += `<span class="num">${n}…</span>`;
-        txt += `<button type="button" data-li="${k + 1}" class="${k + 1 === l.idx ? 'on' : ''}">${esc(mv.san)}${mv.cls && mv.settled && LIST_BADGE.has(mv.cls) ? badge(mv.cls) : ''}</button>`;
+        txt += `<button type="button" data-li="${k + 1}" class="c${mv.color}${k + 1 === l.idx ? ' on' : ''}">${esc(mv.san)}${mv.cls && mv.settled && LIST_BADGE.has(mv.cls) ? badge(mv.cls) : ''}</button>`;
         if (mv.color === 'b') n++;
       });
       h += `<div class="line">${txt}</div>`;
