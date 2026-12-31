@@ -30,8 +30,8 @@ export function renderLobby(o) {
   }).join('');
   const rec = me.games ? `${me.wins}W ${me.draws}D ${me.losses}L` : 'No games yet';
   const friend = o.code
-    ? `<p>Send this code to your friend. It works for 30 minutes.</p>
-       <div class="ocode"><b class="num">${esc(o.code.code)}</b><button class="btn sm" type="button" data-o="copy">Copy</button></div>
+    ? `<p>Send your friend the link or the code. The game starts as soon as they join. It works for 30 minutes.</p>
+       <div class="ocode"><b class="num">${esc(o.code.code)}</b><button class="btn sm" type="button" data-o="copy">Copy code</button><button class="btn sm primary" type="button" data-o="share">Share link</button></div>
        <p class="muted">${esc(o.code.tc)} · waiting for your friend to join</p>
        <button class="btn sm" type="button" data-o="cancel">Cancel</button>`
     : `<div class="orow"><select class="text" id="oTc" aria-label="Time control">${TCS.map(([tc, k]) => `<option value="${tc}"${tc === '10+0' ? ' selected' : ''}>${tc} · ${k}</option>`).join('')}</select>

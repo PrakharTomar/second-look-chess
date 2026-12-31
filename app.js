@@ -16,7 +16,7 @@ import { renderDashboard } from './app/views/dashboard.js';
 import { libraryShell, libraryRows, libFilters } from './app/views/library.js';
 import { renderStatsView } from './app/views/stats.js';
 import { MODES, ACCENTS } from './settings.js';
-import { createOnline, loadIdentity, transferCode, useTransferCode, DEFAULT_SERVER } from './app/online.js';
+import { createOnline, loadIdentity, transferCode, useTransferCode, DEFAULT_SERVER, WEB_URL } from './app/online.js';
 import { renderLobby } from './app/views/online.js';
 
 {
@@ -1041,12 +1041,14 @@ import { renderLobby } from './app/views/online.js';
     if (net.state === 'idle') net.connect();
     const focus = document.activeElement && document.activeElement.id;
     const keep = {}; for (const id of ['oNewName', 'oJoin', 'oTheirs', 'oTc', 'oCol']) { const el = $(id); if (el) keep[id] = el.value; }
-    $('onlineBody').innerHTML = renderLobby({
+    const changed = setHTML($('onlineBody'), renderLobby({
       state: net.state, me: net.me, lobby: lob.lobby, seeking: lob.seeking, code: lob.code, history: lob.history, leaders: lob.leaders,
       transfer: transferCode(net.me), game: onl.status === 'playing' ? { status: 'playing', opp: onl.names[onl.you === 'w' ? 'b' : 'w'] } : null,
-    });
-    for (const [id, v] of Object.entries(keep)) { const el = $(id); if (el && v) el.value = v; }
-    if (focus && $(focus)) $(focus).focus();
+    }));
+    if (changed) {
+      for (const [id, v] of Object.entries(keep)) { const el = $(id); if (el && v) el.value = v; }
+      if (focus && $(focus)) $(focus).focus();
+    }
     const q = /[?&]join=(\d{6})/.exec(location.hash);
     if (q && net.state === 'online') { history.replaceState(null, '', '#/online'); net.send({ t: 'join', code: q[1] }); }
   }
@@ -1468,15 +1470,18 @@ import { renderLobby } from './app/views/online.js';
     startReview();
   }
 
+  // Replace a card's contents only when they changed, so repeated renders never flash.
+  function setHTML(el, html) { if (el._html === html) return false; el._html = html; el.innerHTML = html; return true; }
+
   // ---------- play the engine ----------
   function renderPlayCard() {
     const box = $('playCard');
     const lv = LEVELS[play.level - 1];
     if (play.status === 'setup' || !play.line) {
       box.style.setProperty('--tone', 'var(--accent)');
-      box.innerHTML = `<div class="in"><h2 class="big">Play Stockfish</h2>
+      setHTML(box, `<div class="in"><h2 class="big">Play Stockfish</h2>
         <div class="lvl"><div class="lv"><b>${esc(lv.name)}</b><span>${lv.about ? 'about ' + lv.about : 'strongest'} · level ${play.level} of 8</span></div>
-        <input type="range" id="lvl" min="1" max="8" step="1" value="${play.level}" aria-label="Engine level"></div>
+        <input type="range" id="lvl" min="1" max="8" step="1" value="${play.level}" style="--v:${play.level}" aria-label="Engine level"></div>
         <span class="lbl2" id="colLbl" style="margin:4px 0 0">Your pieces</span>
         <div class="seg" role="radiogroup" aria-labelledby="colLbl">
           <input type="radio" name="pcol" id="pcW" value="w"${play.pick === 'w' ? ' checked' : ''}><label for="pcW">White</label>
@@ -1484,22 +1489,22 @@ import { renderLobby } from './app/views/online.js';
           <input type="radio" name="pcol" id="pcB" value="b"${play.pick === 'b' ? ' checked' : ''}><label for="pcB">Black</label>
         </div>
         <button class="btn primary" type="button" id="pStart">Start game</button>
-        <p class="muted">When the game ends, one tap reviews it and saves it to your library.</p></div>`;
+        <p class="muted">When the game ends, one tap reviews it and saves it to your library.</p></div>`);
       return;
     }
     if (play.status === 'over') {
       const t = play.result === 'win' ? 'You won' : play.result === 'loss' ? 'Stockfish won' : 'Draw';
       const cls = play.result === 'win' ? 'excellent' : play.result === 'loss' ? 'blunder' : 'forced';
       box.style.setProperty('--tone', tone(cls));
-      box.innerHTML = `<div class="in"><h2 class="big">${t}</h2><p>By ${esc(play.reason)}, against ${esc(lv.name)}${lv.about ? ' (about ' + lv.about + ')' : ''}. Move pieces to explore the final position, or review the whole game.</p>
-        <div class="row"><button class="btn primary" type="button" id="pReview">Review this game</button><button class="btn" type="button" id="pAgain">New game</button></div></div>`;
+      setHTML(box, `<div class="in"><h2 class="big">${t}</h2><p>By ${esc(play.reason)}, against ${esc(lv.name)}${lv.about ? ' (about ' + lv.about + ')' : ''}. Move pieces to explore the final position, or review the whole game.</p>
+        <div class="row"><button class="btn primary" type="button" id="pReview">Review this game</button><button class="btn" type="button" id="pAgain">New game</button></div></div>`);
       return;
     }
     const yourTurn = currentFen().split(' ')[1] === play.color && line.idx === line.moves.length;
     box.style.setProperty('--tone', 'var(--accent)');
-    box.innerHTML = `<div class="in"><h2 class="big">${play.thinking ? `Stockfish is thinking<span class="think"><i></i><i></i><i></i></span>` : yourTurn ? 'Your move' : 'Viewing an earlier move'}</h2>
+    setHTML(box, `<div class="in"><h2 class="big">${play.thinking ? `Stockfish is thinking<span class="think"><i></i><i></i><i></i></span>` : yourTurn ? 'Your move' : 'Viewing an earlier move'}</h2>
       <p>${esc(lv.name)}${lv.about ? ', about ' + lv.about : ''} · you have ${play.color === 'w' ? 'White' : 'Black'}</p>
-      <div class="row"><button class="btn" type="button" id="pBack"${play.thinking || !line.moves.length ? ' disabled' : ''}>Take back</button><button class="btn" type="button" id="pResign"${play.thinking ? ' disabled' : ''}>Resign</button></div></div>`;
+      <div class="row"><button class="btn" type="button" id="pBack"${play.thinking || !line.moves.length ? ' disabled' : ''}>Take back</button><button class="btn" type="button" id="pResign"${play.thinking ? ' disabled' : ''}>Resign</button></div></div>`);
   }
   function startGame() {
     play.color = play.pick === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : play.pick;
@@ -1701,7 +1706,7 @@ import { renderLobby } from './app/views/online.js';
   }
   function renderLiveCard() {
     const box = $('liveCard');
-    if (!onl.line) { box.innerHTML = ''; return; }
+    if (!onl.line) { setHTML(box, ''); return; }
     const opp = onl.names[onl.you === 'w' ? 'b' : 'w'];
     if (onl.status === 'over') {
       const r = onl.result, won = r && ((r === '1-0') === (onl.you === 'w'));
@@ -1709,12 +1714,12 @@ import { renderLobby } from './app/views/online.js';
       const cls = !r || r === '1/2-1/2' ? 'forced' : won ? 'excellent' : 'blunder';
       const d = onl.delta && onl.delta[onl.you];
       box.style.setProperty('--tone', tone(cls));
-      box.innerHTML = `<div class="in"><h2 class="big">${esc(t)}</h2>
+      setHTML(box, `<div class="in"><h2 class="big">${esc(t)}</h2>
         <p>${r ? `By ${esc(onl.reason)}.` : esc(onl.reason === 'aborted' ? 'Nobody loses rating for an aborted game.' : onl.reason)}${d ? ` Your rating ${d > 0 ? 'rises' : 'drops'} by ${Math.abs(d)} to ${onl.newRatings[onl.you]}.` : ''}</p>
         <div class="row">${r ? '<button class="btn primary" type="button" id="oReview">Review this game</button>' : ''}
           <button class="btn" type="button" id="oRematch"${onl.rematch === 'me' || !onl.oppOnline ? ' disabled' : ''}>${onl.rematch === 'them' ? 'Accept rematch' : onl.rematch === 'me' ? 'Rematch asked' : 'Rematch'}</button>
           <button class="btn" type="button" id="oLobby">New opponent</button></div>
-        ${r ? '<p class="muted">Move the pieces to explore the final position.</p>' : ''}</div>`;
+        ${r ? '<p class="muted">Move the pieces to explore the final position.</p>' : ''}</div>`);
       return;
     }
     const conn = net && net.state === 'online';
@@ -1724,14 +1729,14 @@ import { renderLobby } from './app/views/online.js';
     const title = !conn ? 'Reconnecting' : !atEnd ? 'Viewing an earlier move' : yourTurn ? 'Your move' : `${opp} to move`;
     const offerIn = onl.drawOffer && onl.drawOffer !== onl.you;
     box.style.setProperty('--tone', 'var(--accent)');
-    box.innerHTML = `<div class="in"><h2 class="big">${esc(title)}${!conn ? '<span class="think"><i></i><i></i><i></i></span>' : ''}</h2>
+    setHTML(box, `<div class="in"><h2 class="big">${esc(title)}${!conn ? '<span class="think"><i></i><i></i><i></i></span>' : ''}</h2>
       <p>${esc(onl.tc)} · you have ${onl.you === 'w' ? 'White' : 'Black'}${!onl.clockOn ? ` · first move <b id="firstMove" class="num"></b>` : ''}</p>
       ${!onl.oppOnline ? `<p class="warnline">${esc(opp)} lost connection. If they don't come back within 90 seconds, you win.</p>` : ''}
       ${offerIn ? `<div class="offer"><span>${esc(opp)} offers a draw</span><button class="btn sm primary" type="button" id="oAccept">Accept</button><button class="btn sm" type="button" id="oDecline">Decline</button></div>` : ''}
       <div class="row">
         ${early ? '<button class="btn" type="button" id="oAbort">Abort</button>' : `<button class="btn" type="button" id="oDraw"${onl.drawOffer === onl.you ? ' disabled' : ''}>${onl.drawOffer === onl.you ? 'Draw offered' : 'Offer a draw'}</button>
         <button class="btn${onl.confirm ? ' danger' : ''}" type="button" id="oResign">${onl.confirm ? 'Tap again to resign' : 'Resign'}</button>`}
-      </div></div>`;
+      </div></div>`);
     tickClocks();
   }
   $('liveCard').addEventListener('click', e => {
@@ -1774,6 +1779,12 @@ import { renderLobby } from './app/views/online.js';
     if (a === 'challenge') net.send({ t: 'challenge', tc: $('oTc').value, color: $('oCol').value });
     if (a === 'join') { const c = $('oJoin').value.replace(/\D/g, ''); if (c.length !== 6) return toast('The code has 6 digits'); net.send({ t: 'join', code: c }); }
     if (a === 'copy' && lob.code) copy(lob.code.code);
+    if (a === 'share' && lob.code) {
+      const url = `${WEB_URL}/#/online?join=${lob.code.code}`;
+      const text = `Play me at chess on Second Look (${lob.code.tc}). Open this link, or enter code ${lob.code.code} under Play Online: ${url}`;
+      if (navigator.share) { try { await navigator.share({ title: 'Second Look', text, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; } }
+      copy(text);
+    }
     if (a === 'copymine') copy(transferCode(net.me));
     if (a === 'rename') { const n = $('oNewName').value.trim(); if (n.length < 2) return toast('Pick a name of 2 to 20 letters'); net.send({ t: 'name', name: n }); $('oNewName').value = ''; }
     if (a === 'usecode') {
@@ -1864,7 +1875,7 @@ import { renderLobby } from './app/views/online.js';
     const list = prac.list || [];
     if (prac.state === 'empty' || !list.length) {
       box.style.setProperty('--tone', 'var(--accent)');
-      box.innerHTML = `<div class="in"><h2 class="big">Practice</h2><p>Every mistake, miss and blunder from your reviewed games becomes a puzzle here: find the move you missed.</p><div class="row"><button class="btn primary" type="button" id="prImport">Import my games</button><button class="btn" type="button" id="prNew">Review a game</button></div></div>`;
+      setHTML(box, `<div class="in"><h2 class="big">Practice</h2><p>Every mistake, miss and blunder from your reviewed games becomes a puzzle here: find the move you missed.</p><div class="row"><button class="btn primary" type="button" id="prImport">Import my games</button><button class="btn" type="button" id="prNew">Review a game</button></div></div>`);
       return;
     }
     const p = list[prac.i];
@@ -1886,7 +1897,7 @@ import { renderLobby } from './app/views/online.js';
         <p class="muted">You can keep moving pieces here, with the engine following.</p>
         <button class="btn primary" type="button" id="prNext">Next puzzle</button>`;
     }
-    box.innerHTML = h + '</div>';
+    setHTML(box, h + '</div>');
   }
 
   // ---------- copy and share ----------
@@ -1914,7 +1925,14 @@ import { renderLobby } from './app/views/online.js';
   $('bPlay').onclick = togglePlay;
   $('bFlip').onclick = () => { flipped = !flipped; drawSquares(); renderPlayers(); renderBoard(null); };
   $('playCard').addEventListener('input', e => {
-    if (e.target.id === 'lvl') { play.level = +e.target.value; renderPlayCard(); const r = $('lvl'); if (r) r.focus(); }
+    if (e.target.id === 'lvl') {
+      // Update only the words above the slider; redrawing the card would drop the slider mid-drag.
+      play.level = +e.target.value;
+      e.target.style.setProperty('--v', play.level);
+      const lv = LEVELS[play.level - 1], box = $('playCard');
+      box.querySelector('.lv b').textContent = lv.name;
+      box.querySelector('.lv span').textContent = `${lv.about ? 'about ' + lv.about : 'strongest'} · level ${play.level} of 8`;
+    }
     if (e.target.name === 'pcol') play.pick = e.target.value;
   });
   $('playCard').onclick = e => {

@@ -203,3 +203,10 @@
 .coach .offer{display:flex;align-items:center;gap:var(--sp2);flex-wrap:wrap;padding:var(--sp2) var(--sp3);background:var(--s2);border-radius:var(--r2);margin:var(--sp2) 0}
 .coach .offer span{flex:1;font-weight:500}
 .evalbar.off{opacity:.25}
+/* A bigger, smoother level slider for thumbs */
+.lvl input[type=range]{-webkit-appearance:none;appearance:none;height:36px;background:none;touch-action:pan-y;cursor:pointer;margin:0}
+.lvl input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(var(--accent),var(--accent)) no-repeat left/calc((var(--v,4) - 1) / 7 * 100%) 100%,var(--s3)}
+.lvl input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--t1);border:3px solid var(--accent);margin-top:-10px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.lvl input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--s3)}
+.lvl input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--accent)}
+.lvl input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--t1);border:3px solid var(--accent)}

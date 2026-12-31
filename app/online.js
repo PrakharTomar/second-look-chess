@@ -2,6 +2,8 @@
 // Keeps one WebSocket open, says hello with this device's player id, and reconnects when the line drops.
 // License: GPL-3.0-or-later.
 
+// The public website, used for links that invite a friend to a game.
+export const WEB_URL = 'https://second-look-chess-05.vercel.app';
 export const DEFAULT_SERVER = 'https://second-look-server-dyn1.onrender.com';
 const KEY = 'secondlook.online';
 

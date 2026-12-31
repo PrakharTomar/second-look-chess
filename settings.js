@@ -24,7 +24,7 @@ export const ACCENTS = {
 };
 // Older saves used one combined theme name.
 // The redesign moves everyone to the new black-and-white default once; Settings can change it.
-const LEGACY = { midnight: ['black', 'mono'], graphite: ['black', 'mono'], ocean: ['black', 'mono'], daylight: ['light', 'mono'] };
+const LEGACY = { midnight: ['black', 'teal'], graphite: ['black', 'teal'], ocean: ['black', 'teal'], daylight: ['light', 'teal'] };
 export const UI_THEMES = MODES;
 
 export const BOARDS = {
@@ -43,7 +43,7 @@ export const BOARDS = {
 };
 
 export const DEFAULTS = {
-  mode: 'black', accent: 'mono', board: 'ash', pieces: 'classic',
+  mode: 'black', accent: 'teal', board: 'ash', pieces: 'classic',
   coords: true, animate: true, sound: true, labels: true, arrow: true,
   depth: '14', lines: 3, liveDepth: 20, live: true, ccUser: '', liUser: '', server: '',
 };
