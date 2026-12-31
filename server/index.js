@@ -266,4 +266,5 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminat
 // Forget challenge codes after 30 minutes.
 setInterval(() => { for (const [c, v] of codes) if (Date.now() - v.at > 30 * 60_000) codes.delete(c); }, 60_000);
 
+setInterval(() => store.keepAlive().catch(e => console.error('keep-alive', e.message)), 12 * 3600_000);
 server.listen(PORT, () => console.log(`Second Look server on :${PORT}, storage: ${store.persistent ? 'supabase' : 'memory'}`));

@@ -63,4 +63,7 @@ export async function leaderboard(limit = 20) {
   return [...mem.players.values()].filter(p => p.games > 0).sort((a, b) => b.rating - a.rating).slice(0, limit).map(pub);
 }
 
+// A small read now and then, so a free Supabase project is not paused for inactivity.
+export async function keepAlive() { if (persistent) await rest('players?select=id&limit=1'); }
+
 export { pub };
