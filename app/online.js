@@ -2,7 +2,7 @@
 // Keeps one WebSocket open, says hello with this device's player id, and reconnects when the line drops.
 // License: GPL-3.0-or-later.
 
-export const DEFAULT_SERVER = 'https://second-look-server.onrender.com';
+export const DEFAULT_SERVER = 'https://second-look-server-dyn1.onrender.com';
 const KEY = 'secondlook.online';
 
 export function loadIdentity() { try { return JSON.parse(localStorage.getItem(KEY) || 'null') || {}; } catch { return {}; } }

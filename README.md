@@ -7,17 +7,31 @@ with per-player accuracy, an evaluation bar and graph, and the engine's best
 line after every mistake.
 
 Beyond the review: an analysis board with live engine lines, play against
-Stockfish at eight levels and then review the game, practise your own
-mistakes as puzzles, a game library with your accuracy trend, short coach
-notes on key moves, and an estimated "played like" rating.
+Stockfish at eight levels and then review the game, online games against
+people with clocks and ratings, practise your own mistakes as puzzles, a
+searchable game library and statistics, short coach notes on key moves, and
+an estimated "played like" rating.
 
 ## Use it on the web
-The site is the repository itself: GitHub Pages serves `index.html` from the root of `main`, so a laptop
-or phone browser can use it with nothing to install. Importing by username works there too, because the
-browser reads the public Chess.com and Lichess APIs directly. Everything else runs in your browser.
+The site is the repository itself: Vercel (or GitHub Pages) serves `index.html` from the root of `main`,
+so a laptop or phone browser can use it with nothing to install. Importing by username works there too,
+because the browser reads the public Chess.com and Lichess APIs directly. Everything except online play
+runs in your browser.
+
+## Online play
+`server/` is a small Node game server (`ws` and chess.js). It pairs players by time control or by a
+six-digit code, checks every move, keeps the clocks, handles draw offers, resigning, aborting and
+rematches, and rates games with Elo. Players are identified by an id and a secret token kept on the
+device; a "device code" carries them to another device. Finished games and ratings are stored in
+Supabase (tables `players` and `online_games`, readable only with the secret key); without
+`SUPABASE_URL` and `SUPABASE_SECRET_KEY` the server keeps them in memory. `render.yaml` deploys it to
+Render; `GET /api/health` answers for health checks and keep-awake pings. `cd server && npm test` plays a
+few games against a local copy. The app's default server is set in `app/online.js`, and Settings can
+point it at another one.
 
 ## Files
-- `index.html`, `app.js`: the review screen
+- `index.html`, `app.js`: the app shell and the board screens
+- `styles/`: design tokens and styles; `app/`: router, online connection and the Home, Library, Statistics and Play Online views
 - `review.js`: move labels, accuracy, sacrifice detection, annotated PGN (no DOM, runs in Node too)
 - `engine.js`: small UCI client for Stockfish (Web Worker in the browser, child process in Node)
 - `pipeline.js`: first pass at the chosen depth, then a deeper re-check of every mistake, miss and blunder
@@ -28,7 +42,7 @@ browser reads the public Chess.com and Lichess APIs directly. Everything else ru
 - `fonts/`: Outfit and Inter (SIL OFL)
 - `coach.js`: plain-language notes on key moves, and the accuracy-to-rating estimate
 - `library.js`: saved games (localStorage, newest 80)
-- `importer.js`: recent games by username from the Chess.com and Lichess public APIs (Android app only; it uses the app's HTTP bridge)
+- `importer.js`: recent games by username from the Chess.com and Lichess public APIs (the Android app's HTTP bridge, or the browser on the website)
 - `updater.js`: the Android app's update banner (GitHub Releases of this repository)
 - `settings.js`, `sound.js`: themes, boards, pieces and preferences; move sounds
 - `android/`: Android app (WebView shell that serves the app from the APK's assets, fully offline)
