@@ -156,3 +156,12 @@
 .legend{display:flex;flex-wrap:wrap;gap:var(--sp2)}
 .legend span{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-13);font-weight:500}
 .legend .badge{width:18px;height:18px}
+
+/* Move mark while the engine is still judging: a quiet spinner, then the mark settles in once */
+.bdg.pending{border-radius:50%;background:var(--s1);box-shadow:0 0 0 1px var(--border);animation:none}
+.bdg.pending::after{content:"";position:absolute;inset:18%;border-radius:50%;border:2px solid var(--t3);border-top-color:transparent;animation:spin .8s linear infinite}
+.bdg.settle{animation:pop .22s var(--ease) both}
+@keyframes spin{to{transform:rotate(360deg)}}
+.steady .in{animation:none}
+.judging{width:20px;height:20px;border-radius:50%;border:2px solid var(--t3);border-top-color:transparent;animation:spin .8s linear infinite;flex:none}
+.hl{transition:background-color var(--t-mid)}

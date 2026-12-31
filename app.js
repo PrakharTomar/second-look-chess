@@ -99,7 +99,7 @@ import { MODES, ACCENTS } from './settings.js';
     if (!line && (mode === 'play' || mode === 'practice' || mode === 'library')) return { fen: START, kind: 'idle' };
     if (line) {
       const m = line.moves[line.idx - 1] || null;
-      return { fen: lineFen(line), move: m, cls: m ? m.cls : null, kind: 'line' };
+      return { fen: lineFen(line), move: m, cls: m && m.settled ? m.cls : null, pending: !!(m && !m.settled && S.live && !hidingEngine()), kind: 'line' };
     }
     if (preview) { const s = preview.line[preview.idx]; return { fen: s.fen, move: s, kind: 'preview' }; }
     if (!R) return { fen: START, kind: 'game' };
@@ -174,10 +174,15 @@ import { MODES, ACCENTS } from './settings.js';
         }
       }
     }
+    if (st.pending && S.labels) {
+      const [x, y] = xy(st.move.to);
+      fx += `<span class="bdg pending" style="left:${(x + 1) * 12.5 - 4.6}%;top:${y * 12.5 - 1.6}%" aria-label="Judging the move"></span>`;
+    }
     if (sel) hl += `<i class="hl sel" style="transform:${place(sel)}"></i>`;
     if (mode === 'practice' && prac.hint && prac.state === 'solve' && prac.list[prac.i]) hl += `<i class="hl hint" style="transform:${place(prac.list[prac.i].best.slice(0, 2))}"></i>`;
     $('hls').innerHTML = hl;
     $('fx').innerHTML = fx + arrowSvg(st);
+    $('fx').dataset.mark = markKey(st);
     renderDots();
     renderEval(st);
     $('evalbar').classList.toggle('flip', flipped);
@@ -396,7 +401,8 @@ import { MODES, ACCENTS } from './settings.js';
         await eng.analyse(fen, S.liveDepth, {
           onLines: (lines, d) => {
             store(fen, lines, d);
-            if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; liveShow(fen); }); }
+            // At most about five screen updates a second, so lines and marks do not flicker.
+            if (!pending) { pending = true; setTimeout(() => { pending = false; liveShow(fen); }, 200); }
           },
         });
         liveShow(fen);
@@ -418,9 +424,26 @@ import { MODES, ACCENTS } from './settings.js';
     evalCache.set(fen, { score: lines[0].score, best: lines[0].uci, lines: lines.slice(), depth: d });
     if (evalCache.size > 4000) evalCache.delete(evalCache.keys().next().value);
   }
+  function markKey(st) { return st.move ? `${st.move.uci}|${st.cls || ''}|${st.pending ? 1 : 0}` : ''; }
+  // Replace only the move mark and square tones; pieces and arrows stay put.
+  function paintMark(st) {
+    const fx = $('fx');
+    if (fx.dataset.mark === markKey(st)) return;
+    fx.dataset.mark = markKey(st);
+    fx.querySelectorAll('.bdg').forEach(e => e.remove());
+    if (!st.move) return;
+    const t = st.cls ? tone(st.cls) : 'var(--accent)';
+    $('hls').querySelectorAll('.hl:not(.sel):not(.hint)').forEach(e => e.style.setProperty('--tone', t));
+    if (!S.labels) return;
+    const [x, y] = xy(st.move.to);
+    const pos = `left:${(x + 1) * 12.5 - 4.6}%;top:${y * 12.5 - 1.6}%`;
+    if (st.cls) fx.insertAdjacentHTML('afterbegin', `<span class="bdg settle" style="${pos}">${icon(st.cls)}</span>`);
+    else if (st.pending) fx.insertAdjacentHTML('afterbegin', `<span class="bdg pending" style="${pos}" aria-label="Judging the move"></span>`);
+  }
   function liveShow(fen) {
     labelLine();
     if (fen !== currentFen()) return;
+    paintMark(view());
     renderEngine();
     const st = view();
     renderEval(st);
@@ -436,6 +459,7 @@ import { MODES, ACCENTS } from './settings.js';
     }
     if (line) renderLineCard();
   }
+  const SETTLE_DEPTH = 14;
   function labelLine() {
     if (!line) return;
     for (const m of line.moves) {
@@ -446,6 +470,8 @@ import { MODES, ACCENTS } from './settings.js';
       if (!pre || !post || pre.depth < 10 || post.depth < 10) continue;
       const r = classifyLive(m, pre, post, openings);
       m.cls = r.cls; m.wb = r.wb; m.wa = r.wa; m.clsDepth = Math.min(pre.depth, post.depth);
+      // Show a mark only once the engine has looked deep enough that it will not flip.
+      m.settled = !!term && pre.depth >= 12 || m.clsDepth >= SETTLE_DEPTH || ['book', 'forced'].includes(m.cls);
       m.bestSan = pre.best && pre.best !== m.uci ? (pvToSan(m.fenBefore, [pre.best], 1)[0] || {}).san : null;
       m.bestPv = pre.lines && pre.lines[0] ? pre.lines[0].pv : null;
       const k = line.moves.indexOf(m);
@@ -594,7 +620,7 @@ import { MODES, ACCENTS } from './settings.js';
     const m = l.moves[l.idx - 1] || null;
     const title = l.kind === 'var' ? 'Your line' : 'Analysis board';
     let h = '<div class="in">';
-    if (m && m.cls) {
+    if (m && m.cls && m.settled) {
       box.style.setProperty('--tone', tone(m.cls));
       h += `<div class="head">${badge(m.cls)}<h3>${esc(m.san)} <span>${PHRASE[m.cls]}</span></h3></div>`;
       if (m.wb != null) h += winBlock(m.color === 'w' ? 'White' : 'Black', m.wb, m.wa, scoreText((evalCache.get(m.fenAfter) || {}).score || { cp: 0 }));
@@ -602,7 +628,7 @@ import { MODES, ACCENTS } from './settings.js';
       else if (m.bestSan && !['book', 'forced', 'best', 'great', 'brilliant'].includes(m.cls)) h += `<p class="why">Best was <b>${esc(m.bestSan)}</b>.</p>`;
     } else if (m) {
       box.style.setProperty('--tone', 'var(--accent)');
-      h += `<div class="head"><h3>${esc(m.san)}</h3></div><p>${S.live ? 'The engine is judging this move…' : 'Turn on Live in the engine card to get this move judged.'}</p>`;
+      h += `<div class="head"><span class="judging" aria-hidden="true"></span><h3>${esc(m.san)}</h3></div><p>${S.live ? 'Judging this move…' : 'Turn on Live in the engine panel to get this move judged.'}</p>`;
     } else {
       box.style.setProperty('--tone', 'var(--accent)');
       h += `<div class="head"><h3>${title}</h3></div><p>${l.kind === 'var' ? 'Make a move on the board to branch off from the game.' : 'Move any piece for either side. The engine shows its best lines live as you go.'}</p>`;
@@ -614,7 +640,7 @@ import { MODES, ACCENTS } from './settings.js';
       l.moves.forEach((mv, k) => {
         if (mv.color === 'w') txt += `<span class="num">${n}.</span>`;
         else if (k === 0) txt += `<span class="num">${n}…</span>`;
-        txt += `<button type="button" data-li="${k + 1}" class="${k + 1 === l.idx ? 'on' : ''}">${esc(mv.san)}${mv.cls && LIST_BADGE.has(mv.cls) ? badge(mv.cls) : ''}</button>`;
+        txt += `<button type="button" data-li="${k + 1}" class="${k + 1 === l.idx ? 'on' : ''}">${esc(mv.san)}${mv.cls && mv.settled && LIST_BADGE.has(mv.cls) ? badge(mv.cls) : ''}</button>`;
         if (mv.color === 'b') n++;
       });
       h += `<div class="line">${txt}</div>`;
@@ -624,6 +650,10 @@ import { MODES, ACCENTS } from './settings.js';
     h += `<button class="btn" type="button" id="lnUndo"${l.idx ? '' : ' disabled'}>Take back</button>`;
     if (l.kind === 'ana' && l.moves.length) h += `<button class="btn" type="button" id="lnClear">Clear moves</button>`;
     h += '</div></div>';
+    if (box.dataset.html === h) return;
+    const key = `${l.idx}|${m ? m.uci : ''}`;
+    box.classList.toggle('steady', box.dataset.k === key);
+    box.dataset.k = key; box.dataset.html = h;
     box.innerHTML = h;
   }
 
