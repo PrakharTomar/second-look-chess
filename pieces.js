@@ -1,4 +1,5 @@
-// Second Look: original piece sets, drawn for this project.
+// Second Look: piece sets. Classic is cburnett's set (see pieces-classic.js); the rest are drawn for this project.
+import { CLASSIC } from './pieces-classic.js';
 // License: GPL-3.0-or-later.
 
 const BASE = '<rect x="27" y="67" width="46" height="9" rx="4"/><rect x="20" y="75" width="60" height="12" rx="6"/>';
@@ -13,6 +14,7 @@ const SHAPES = {
 
 // Each set: name, and how one piece is drawn.
 export const PIECE_SETS = {
+  classic: { name: 'Classic', raw: (color, type) => CLASSIC[color + type] },
   facet: {
     name: 'Facet',
     draw(color, type) {
@@ -42,6 +44,15 @@ export const PIECE_SETS = {
         + `<style>.e{fill:${w ? '#1c1f26' : '#f3f5fa'};stroke:none}</style>`;
     },
   },
+  ink: {
+    name: 'Ink',
+    draw(color, type) {
+      const c = color === 'w' ? { f: '#ffffff', s: '#111111', e: '#111111' } : { f: '#111111', s: '#111111', e: '#ffffff' };
+      return `<g fill="${c.f}" stroke="${c.s}" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round">${SHAPES[type]}${BASE}</g>`
+        + (color === 'b' ? `<path d="M31 81H69" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>` : '')
+        + `<style>.e{fill:${c.e};stroke:none}</style>`;
+    },
+  },
   glyph: {
     name: 'Glyph',
     draw(color, type) {
@@ -55,13 +66,14 @@ export const PIECE_SETS = {
 };
 
 export function pieceSvg(set, color, type) {
-  const s = PIECE_SETS[set] || PIECE_SETS.facet;
+  const s = PIECE_SETS[set] || PIECE_SETS.classic;
+  if (s.raw) return s.raw(color, type);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${s.draw(color, type)}</svg>`;
 }
 export const pieceUrl = (set, color, type) => `url('data:image/svg+xml,${encodeURIComponent(pieceSvg(set, color, type)).replace(/'/g, '%27')}')`;
 
 let styleEl = null;
-export function installPieceStyles(set = 'facet') {
+export function installPieceStyles(set = 'classic') {
   let css = '';
   for (const c of ['w', 'b']) for (const t of 'PNBRQK') css += `.pc.${c}${t}{background-image:${pieceUrl(set, c, t)}}\n`;
   if (!styleEl) { styleEl = document.createElement('style'); document.head.appendChild(styleEl); }

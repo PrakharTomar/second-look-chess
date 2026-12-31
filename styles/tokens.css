@@ -7,8 +7,8 @@
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
 :root{
   /* colour (Midnight) */
-  --bg:#0e1116;--s1:#151a21;--s2:#1c222b;--s3:#252c37;--border:#2a313c;
-  --t1:#e8ebf0;--t2:#a3abb8;--t3:#6e7685;--accent:#3ba6f5;--on-accent:#fff;
+  --bg:#000;--s1:#0b0b0d;--s2:#151518;--s3:#202024;--border:#232327;
+  --t1:#f2f2f4;--t2:#a6a6ae;--t3:#6c6c75;--accent:#f2f2f2;--on-accent:#0b0b0c;
   --accent-soft:color-mix(in srgb,var(--accent) 15%,transparent);
   --danger:#e5484d;--ok:#3fb68b;
   /* move labels: one red-to-blue scale, flat */

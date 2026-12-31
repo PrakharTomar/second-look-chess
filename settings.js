@@ -4,8 +4,8 @@ import { installPieceStyles } from './pieces.js';
 // Appearance = a surface mode (how dark or light the app is) plus an accent colour, picked
 // separately, so themes are not all shades of blue.
 export const MODES = {
-  dark: { name: 'Dark', scheme: 'dark', v: { bg: '#0e1116', s1: '#151a21', s2: '#1c222b', s3: '#252c37', border: '#2a313c', t1: '#e8ebf0', t2: '#a3abb8', t3: '#6e7685' } },
   black: { name: 'Black', scheme: 'dark', v: { bg: '#000000', s1: '#0b0b0d', s2: '#151518', s3: '#202024', border: '#232327', t1: '#f2f2f4', t2: '#a6a6ae', t3: '#6c6c75' } },
+  dark: { name: 'Dark', scheme: 'dark', v: { bg: '#0e1116', s1: '#151a21', s2: '#1c222b', s3: '#252c37', border: '#2a313c', t1: '#e8ebf0', t2: '#a3abb8', t3: '#6e7685' } },
   slate: { name: 'Slate', scheme: 'dark', v: { bg: '#1b1e23', s1: '#22262c', s2: '#2a2f36', s3: '#343a42', border: '#363c45', t1: '#eceef1', t2: '#aab0ba', t3: '#79808b' } },
   forest: { name: 'Forest', scheme: 'dark', v: { bg: '#0d1411', s1: '#131c18', s2: '#1a251f', s3: '#22302a', border: '#26342d', t1: '#e8f0ec', t2: '#a2b3aa', t3: '#6d7e75' } },
   wine: { name: 'Wine', scheme: 'dark', v: { bg: '#150f12', s1: '#1d1519', s2: '#261c21', s3: '#30242a', border: '#35282f', t1: '#f2e9ed', t2: '#b8a6ae', t3: '#836f78' } },
@@ -13,6 +13,7 @@ export const MODES = {
   paper: { name: 'Paper', scheme: 'light', v: { bg: '#f4efe6', s1: '#fbf8f2', s2: '#efe8dc', s3: '#e5dccc', border: '#dcd2c0', t1: '#211c15', t2: '#5c5244', t3: '#8a7f6e' } },
 };
 export const ACCENTS = {
+  mono: { name: 'Black & white', dark: '#f2f2f2', light: '#111111', ink: '#0b0b0c', inkLight: '#ffffff' },
   blue: { name: 'Blue', dark: '#3ba6f5', light: '#1f7fd1' },
   teal: { name: 'Teal', dark: '#2ec4b6', light: '#0f8f84' },
   green: { name: 'Green', dark: '#5cc46a', light: '#2e8a3b' },
@@ -20,23 +21,29 @@ export const ACCENTS = {
   coral: { name: 'Coral', dark: '#f27a5e', light: '#c9472b' },
   rose: { name: 'Rose', dark: '#ec6a9c', light: '#c23a70' },
   violet: { name: 'Violet', dark: '#9b87f5', light: '#6a52d9' },
-  mono: { name: 'Mono', dark: '#d8dce3', light: '#2b3038', ink: '#101216', inkLight: '#ffffff' },
 };
 // Older saves used one combined theme name.
-const LEGACY = { midnight: ['dark', 'blue'], graphite: ['slate', 'blue'], ocean: ['dark', 'teal'], daylight: ['light', 'blue'] };
+// The redesign moves everyone to the new black-and-white default once; Settings can change it.
+const LEGACY = { midnight: ['black', 'mono'], graphite: ['black', 'mono'], ocean: ['black', 'mono'], daylight: ['light', 'mono'] };
 export const UI_THEMES = MODES;
 
 export const BOARDS = {
-  stone: { name: 'Stone', l: '#e9e4da', d: '#8790a6' },
-  ice: { name: 'Ice', l: '#eef4fa', d: '#8fb0d0' },
-  maple: { name: 'Maple', l: '#efdcb8', d: '#b98a5a' },
+  ash: { name: 'Ash', l: '#e9e8e4', d: '#8c8c88' },
+  green: { name: 'Green', l: '#eeeed2', d: '#6f9a55' },
+  walnut: { name: 'Walnut', l: '#ecd7b4', d: '#a5774f' },
+  blue: { name: 'Blue', l: '#e6edf3', d: '#7392b0' },
+  stone: { name: 'Stone', l: '#e8e3d8', d: '#8a93a8' },
+  sand: { name: 'Sand', l: '#f1e6cf', d: '#c9a36b' },
   marble: { name: 'Marble', l: '#f3f3f1', d: '#a7a8ae' },
   coral: { name: 'Coral', l: '#f7e7de', d: '#cf8a72' },
-  dusk: { name: 'Dusk', l: '#9aa3bd', d: '#4b5470' },
+  purple: { name: 'Purple', l: '#ece6f3', d: '#8e78ad' },
+  ice: { name: 'Ice', l: '#eef4fa', d: '#8fb0d0' },
+  night: { name: 'Night', l: '#5d6474', d: '#343a47' },
+  ink: { name: 'Ink', l: '#d9d9d6', d: '#3c3c3e' },
 };
 
 export const DEFAULTS = {
-  mode: 'dark', accent: 'blue', board: 'stone', pieces: 'facet',
+  mode: 'black', accent: 'mono', board: 'ash', pieces: 'classic',
   coords: true, animate: true, sound: true, labels: true, arrow: true,
   depth: '14', lines: 3, liveDepth: 20, live: true, ccUser: '', liUser: '',
 };
@@ -45,7 +52,7 @@ const KEY = 'secondlook.settings';
 export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
-  if (s.ui && !s.mode && LEGACY[s.ui]) [s.mode, s.accent] = LEGACY[s.ui];
+  if (s.ui && !s.mode && LEGACY[s.ui]) { [s.mode, s.accent] = LEGACY[s.ui]; s.pieces = 'classic'; s.board = 'ash'; }
   return { ...DEFAULTS, ...s };
 }
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
@@ -61,7 +68,7 @@ export function applySettings(s) {
   root.style.colorScheme = t.scheme;
   document.body.style.colorScheme = t.scheme;
   root.dataset.scheme = t.scheme;
-  const b = BOARDS[s.board] || BOARDS.stone;
+  const b = BOARDS[s.board] || BOARDS.ash;
   root.style.setProperty('--sq-l', b.l);
   root.style.setProperty('--sq-d', b.d);
   root.classList.toggle('nocoords', !s.coords);

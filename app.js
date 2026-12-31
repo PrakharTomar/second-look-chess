@@ -164,7 +164,7 @@ import { MODES, ACCENTS } from './settings.js';
       hl += `<i class="hl from" style="--tone:${t};transform:${place(st.move.from)}"></i><i class="hl" style="--tone:${t};transform:${place(st.move.to)}"></i>`;
       if (st.cls && S.labels) {
         const [x, y] = xy(st.move.to);
-        fx += `<span class="bdg" style="left:${(x + 1) * 12.5 - 4.6}%;top:${y * 12.5 - 1.6}%">${icon(st.cls)}</span>`;
+        fx += `<span class="bdg" style="left:${Math.min((x + 1) * 12.5 - 4.6, 94)}%;top:${Math.max(y * 12.5 - 1.6, .4)}%">${icon(st.cls)}</span>`;
         if ((st.cls === 'brilliant' || st.cls === 'great') && anim && anim.dir === 1 && !still()) {
           fx += `<i class="ring" style="--tone:${tone(st.cls)};left:${x * 12.5}%;top:${y * 12.5}%"></i>`;
           for (let k = 0; k < 10; k++) {
@@ -176,13 +176,21 @@ import { MODES, ACCENTS } from './settings.js';
     }
     if (st.pending && S.labels) {
       const [x, y] = xy(st.move.to);
-      fx += `<span class="bdg pending" style="left:${(x + 1) * 12.5 - 4.6}%;top:${y * 12.5 - 1.6}%" aria-label="Judging the move"></span>`;
+      fx += `<span class="bdg pending" style="left:${Math.min((x + 1) * 12.5 - 4.6, 94)}%;top:${Math.max(y * 12.5 - 1.6, .4)}%" aria-label="Judging the move"></span>`;
     }
+    try {
+      const ch = new Chess(st.fen);
+      if (ch.inCheck()) {
+        const k = ch.board().flat().find(p => p && p.type === 'k' && p.color === ch.turn());
+        if (k) hl += `<i class="hl check${ch.isCheckmate() ? ' mate' : ''}" style="transform:${place(k.square)}"></i>`;
+      }
+    } catch { /* editor positions can be illegal */ }
     if (sel) hl += `<i class="hl sel" style="transform:${place(sel)}"></i>`;
     if (mode === 'practice' && prac.hint && prac.state === 'solve' && prac.list[prac.i]) hl += `<i class="hl hint" style="transform:${place(prac.list[prac.i].best.slice(0, 2))}"></i>`;
     $('hls').innerHTML = hl;
     $('fx').innerHTML = fx + arrowSvg(st);
     $('fx').dataset.mark = markKey(st);
+    drawAnnotations();
     renderDots();
     renderEval(st);
     $('evalbar').classList.toggle('flip', flipped);
@@ -322,10 +330,46 @@ import { MODES, ACCENTS } from './settings.js';
 
   // pointer input: tap-to-move, drag-and-drop, swipe to step, and the position editor
   let ptr = null;
+  // Your own marks: right-click drag draws an arrow, right-click a square rings it.
+  // Shift = red, Alt = blue, Ctrl = yellow, otherwise green. A normal click clears them.
+  const annots = new Map();
+  let annFrom = null;
+  const ANN = { g: '#3fb68b', r: '#e5484d', b: '#3ba6f5', y: '#e9b43a' };
+  const annColor = e => e.shiftKey ? 'r' : e.altKey ? 'b' : (e.ctrlKey || e.metaKey) ? 'y' : 'g';
+  function annFor(fen) { const k = fen.split(' ').slice(0, 4).join(' '); if (!annots.has(k)) annots.set(k, new Map()); return annots.get(k); }
+  function drawAnnotations() {
+    const a = annFor(currentFen()), board = $('board');
+    let layer = $('ann');
+    if (!a.size) { if (layer) layer.innerHTML = ''; return; }
+    if (!layer) { layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); layer.id = 'ann'; layer.setAttribute('viewBox', '0 0 800 800'); layer.classList.add('ann'); board.appendChild(layer); }
+    let h = '<defs>' + Object.entries(ANN).map(([k, c]) => `<marker id="am${k}" markerWidth="3.2" markerHeight="3.2" refX="1.2" refY="1.6" orient="auto"><path d="M0,0 L3.2,1.6 L0,3.2 z" fill="${c}"/></marker>`).join('') + '</defs>';
+    for (const [key, col] of a) {
+      const c = ANN[col];
+      if (key.length === 2) { const [x, y] = xy(key); h += `<circle cx="${x * 100 + 50}" cy="${y * 100 + 50}" r="44" fill="none" stroke="${c}" stroke-width="7" opacity=".85"/>`; continue; }
+      const [x1, y1] = xy(key.slice(0, 2)), [x2, y2] = xy(key.slice(2, 4));
+      const ax = x1 * 100 + 50, ay = y1 * 100 + 50, bx = x2 * 100 + 50, by = y2 * 100 + 50, len = Math.hypot(bx - ax, by - ay) || 1;
+      h += `<line x1="${ax}" y1="${ay}" x2="${(bx - (bx - ax) / len * 32).toFixed(1)}" y2="${(by - (by - ay) / len * 32).toFixed(1)}" stroke="${c}" stroke-width="16" stroke-linecap="round" opacity=".8" marker-end="url(#am${col})"/>`;
+    }
+    layer.innerHTML = h;
+  }
+  $('board').addEventListener('contextmenu', e => e.preventDefault());
   $('board').addEventListener('pointerdown', e => {
+    if (e.button === 2) { annFrom = squareAt(e); return; }
+  }, true);
+  $('board').addEventListener('pointerup', e => {
+    if (e.button !== 2 || !annFrom) return;
+    const to = squareAt(e), from = annFrom; annFrom = null;
+    if (!to) return;
+    const a = annFor(currentFen()), key = from === to ? from : from + to, col = annColor(e);
+    if (a.get(key) === col) a.delete(key); else a.set(key, col);
+    drawAnnotations();
+  });
+  $('board').addEventListener('pointerdown', e => {
+    if (e.button === 2) return;
     if (!$('promo').hidden) return;
     const sq = squareAt(e);
     if (!sq) return;
+    { const a = annFor(currentFen()); if (a.size) { a.clear(); drawAnnotations(); } }
     if (editing) { editTap(sq); return; }
     if (!canMove()) return;
     let c; try { c = new Chess(currentFen()); } catch { return; }
@@ -436,7 +480,7 @@ import { MODES, ACCENTS } from './settings.js';
     $('hls').querySelectorAll('.hl:not(.sel):not(.hint)').forEach(e => e.style.setProperty('--tone', t));
     if (!S.labels) return;
     const [x, y] = xy(st.move.to);
-    const pos = `left:${(x + 1) * 12.5 - 4.6}%;top:${y * 12.5 - 1.6}%`;
+    const pos = `left:${Math.min((x + 1) * 12.5 - 4.6, 94)}%;top:${Math.max(y * 12.5 - 1.6, .4)}%`;
     if (st.cls) fx.insertAdjacentHTML('afterbegin', `<span class="bdg settle" style="${pos}">${icon(st.cls)}</span>`);
     else if (st.pending) fx.insertAdjacentHTML('afterbegin', `<span class="bdg pending" style="${pos}" aria-label="Judging the move"></span>`);
   }
@@ -536,7 +580,7 @@ import { MODES, ACCENTS } from './settings.js';
       const me = current && current.side === c;
       const moves = R.moves.filter(x => x.color === c).length;
       const perf = moves >= 8 ? estimateRating(R.accuracy[c]) : null;
-      return `<div class="who"><svg viewBox="0 0 66 66" aria-hidden="true"><defs><linearGradient id="ag${c}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#2f5bff"/></linearGradient></defs><circle cx="33" cy="33" r="28" fill="none" stroke="rgba(127,140,170,.2)" stroke-width="7"/><circle class="arc" data-off="${(C * (1 - a / 100)).toFixed(1)}" cx="33" cy="33" r="28" fill="none" stroke="url(#ag${c})" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" transform="rotate(-90 33 33)"/><text x="33" y="38.5" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="800" font-size="16" fill="currentColor" data-acc="${a}">0</text></svg><div><small>${c === 'w' ? 'White' : 'Black'} accuracy${me ? ' · you' : ''}</small><b>${esc(nameOf(h, c))}</b>${perf ? `<em>Played like ≈${perf}</em>` : ''}<div class="pills">${pills}</div></div></div>`;
+      return `<div class="who"><svg viewBox="0 0 66 66" aria-hidden="true"><defs><linearGradient id="ag${c}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient></defs><circle cx="33" cy="33" r="28" fill="none" stroke="rgba(127,140,170,.2)" stroke-width="7"/><circle class="arc" data-off="${(C * (1 - a / 100)).toFixed(1)}" cx="33" cy="33" r="28" fill="none" stroke="url(#ag${c})" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" transform="rotate(-90 33 33)"/><text x="33" y="38.5" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="800" font-size="16" fill="currentColor" data-acc="${a}">0</text></svg><div><small>${c === 'w' ? 'White' : 'Black'} accuracy${me ? ' · you' : ''}</small><b>${esc(nameOf(h, c))}</b>${perf ? `<em>Played like ≈${perf}</em>` : ''}<div class="pills">${pills}</div></div></div>`;
     };
     const bits = [];
     if (R.opening) bits.push(`<b>${esc(R.opening)}</b>${R.eco ? ' (' + esc(R.eco) + ')' : ''}`);
@@ -1664,14 +1708,14 @@ import { MODES, ACCENTS } from './settings.js';
   $('edDone').onclick = finishEditing;
   addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (!$('setSheet').hidden) return ($('setSheet').hidden = true);
       if (!$('sheet').hidden && R) return closeSheet();
       if (sel) { sel = null; return renderBoard(null); }
     }
-    if (!$('sheet').hidden || !$('setSheet').hidden || /input|textarea|select/i.test(e.target.tagName)) return;
+    if (!$('sheet').hidden || $('ws').hidden || /input|textarea|select/i.test(e.target.tagName)) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
-    else if (e.key === 'Home') first();
+    else if (e.key === 'Home' || e.key === 'ArrowUp') { e.preventDefault(); first(); }
+    else if (e.key === 'End' || e.key === 'ArrowDown') { e.preventDefault(); last(); }
     else if (e.key === 'End') last();
     else if (e.key === 'f') $('bFlip').click();
     else if (e.key === ' ') { e.preventDefault(); togglePlay(); }

@@ -23,7 +23,7 @@ browser reads the public Chess.com and Lichess APIs directly. Everything else ru
 - `pipeline.js`: first pass at the chosen depth, then a deeper re-check of every mistake, miss and blunder
 - `engine/stockfish.js` + `.wasm`: Stockfish 17.1 lite single-threaded (npm `stockfish@17.1.0`)
 - `lib/chess.js`: chess.js 1.4.0 (PGN parsing, move generation)
-- `pieces.js`: the original "Facet" piece set (SVG, drawn for this project)
+- `pieces.js`: piece sets drawn for this project, plus `pieces-classic.js`: the Classic set by Colin M. L. Burnett (GPL-2.0-or-later, via chessground)
 - `icons.js`: move-label badges on one red (blunder) to blue (brilliant) scale
 - `fonts/`: Outfit and Inter (SIL OFL)
 - `coach.js`: plain-language notes on key moves, and the accuracy-to-rating estimate
