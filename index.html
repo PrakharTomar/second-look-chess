@@ -96,7 +96,10 @@
       <div class="row" style="margin-top:10px"><button class="btn sm" type="button" id="fenLoad">Load FEN</button><button class="btn sm" type="button" id="fenCopy">Copy FEN</button><button class="btn sm" type="button" id="editBtn">Edit position</button><button class="btn sm" type="button" id="resetBtn">New board</button></div>
     </div>
     <div class="card" id="engineCard" data-tab="engine">
-      <div class="cardhead"><h2>Engine</h2><span class="edepth" id="edepth"></span><label class="switch"><input type="checkbox" id="liveToggle"><i></i><span>Live</span></label></div>
+      <div class="cardhead"><h2>Engine</h2><span class="edepth" id="edepth"></span>
+        <select class="mini-sel" id="eLines" aria-label="Number of engine lines"><option value="1">1 line</option><option value="2">2 lines</option><option value="3">3 lines</option><option value="4">4 lines</option><option value="5">5 lines</option></select>
+        <label class="switch"><input type="checkbox" id="liveToggle"><i></i><span>Live</span></label></div>
+      <div class="eprog" id="eprog"><i></i></div>
       <div class="elines" id="elines"></div>
     </div>
     <div class="card" id="tabsCard" data-tab="moves">
@@ -154,10 +157,11 @@
     <input class="text" id="sLi" autocomplete="off" autocapitalize="off" spellcheck="false">
     <h3>Engine</h3>
     <span class="lbl2" id="linesLbl" style="margin-top:0">Live engine lines</span>
-    <div class="seg" role="radiogroup" aria-labelledby="linesLbl">
+    <div class="seg" role="radiogroup" aria-labelledby="linesLbl" style="grid-template-columns:repeat(4,minmax(0,1fr))">
       <input type="radio" name="lines" id="l1" value="1"><label for="l1">1 line</label>
       <input type="radio" name="lines" id="l2" value="2"><label for="l2">2 lines</label>
       <input type="radio" name="lines" id="l3" value="3"><label for="l3">3 lines</label>
+      <input type="radio" name="lines" id="l5" value="5"><label for="l5">5 lines</label>
     </div>
     <span class="lbl2" id="ldLbl">Live engine depth</span>
     <div class="seg" role="radiogroup" aria-labelledby="ldLbl">

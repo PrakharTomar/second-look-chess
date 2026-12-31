@@ -168,3 +168,26 @@
 .hl.check{background:radial-gradient(circle,rgba(229,72,77,.95) 0,rgba(229,72,77,.55) 40%,rgba(229,72,77,0) 72%);opacity:1}
 .hl.check.mate{background:radial-gradient(circle,rgba(229,72,77,1) 0,rgba(229,72,77,.7) 50%,rgba(229,72,77,.15) 80%)}
 .ann{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+
+/* Engine panel: compact rows, each move its own button */
+.mini-sel{min-height:28px;border-radius:var(--r1);border:1px solid var(--border);background:var(--bg);color:var(--t2);font-size:var(--fs-12);padding:0 4px}
+.eprog{height:2px;background:var(--s2);border-radius:1px;overflow:hidden;margin:-6px 0 var(--sp2)}
+.eprog i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s var(--ease)}
+.eline{display:flex;align-items:flex-start;gap:var(--sp2);padding:4px 2px;border-radius:var(--r1);min-height:32px;cursor:default}
+.eline+.eline{border-top:1px solid var(--border)}
+.eline .ev{flex:none;min-width:52px;text-align:center;font:600 var(--fs-13) var(--font);padding:2px 4px;border-radius:var(--r1);border:0;font-variant-numeric:tabular-nums;margin-top:2px}
+.eline .ev.w{background:#f1efe9;color:#15181d}.eline .ev.k{background:#15181d;color:#f1efe9;box-shadow:inset 0 0 0 1px var(--border)}
+.eline.top .ev{box-shadow:0 0 0 2px var(--accent)}
+.eline .pv{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 2px;font-size:var(--fs-13);line-height:1.6;max-height:3.3em;overflow:hidden}
+.eline .pv button{border:0;background:none;color:var(--t2);padding:0 3px;border-radius:3px;font:inherit}
+.eline .pv button:hover{background:var(--s3);color:var(--t1)}
+.eline .pv .m1{color:var(--t1);font-weight:600}
+.eline .mn{color:var(--t3);font-size:var(--fs-12);margin-inline-start:3px}
+
+/* Coach sections */
+.cs{display:grid;gap:4px}
+.cs h4{font:600 var(--fs-12) var(--font);text-transform:uppercase;letter-spacing:.06em;color:var(--t3);margin:0}
+.cs.threat h4{color:var(--danger)}
+.line .m1{color:var(--t1);font-weight:600;background:var(--s2)}
+.cacts{display:grid;gap:var(--sp2)}
+.cacts #toAna{justify-self:start}

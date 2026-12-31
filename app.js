@@ -94,6 +94,7 @@ import { MODES, ACCENTS } from './settings.js';
   }
 
   // ---------- what is on the board ----------
+  const BAD = new Set(['inaccuracy', 'mistake', 'miss', 'blunder']);
   function view() {
     if (editing) return { fen: editFen, kind: 'edit' };
     if (!line && (mode === 'play' || mode === 'practice' || mode === 'library')) return { fen: START, kind: 'idle' };
@@ -106,7 +107,9 @@ import { MODES, ACCENTS } from './settings.js';
     if (cur === 0) return { fen: R.positions[0], kind: 'game', stored: R.evals[0] };
     const m = R.moves[cur - 1];
     const showBest = m.best && m.best !== m.uci && !['book', 'forced', 'best', 'brilliant', 'great'].includes(m.cls);
-    return { fen: m.fenAfter, move: m, cls: m.cls, kind: 'game', stored: R.evals[cur], storedArrow: showBest ? m.best : null };
+    const after = R.evals[cur];
+    const threat = ['mistake', 'miss', 'blunder'].includes(m.cls) && after && after.best && !terminalScore(m.fenAfter) ? after.best : null;
+    return { fen: m.fenAfter, move: m, cls: m.cls, kind: 'game', stored: R.evals[cur], storedArrow: showBest ? m.best : null, threatArrow: threat };
   }
   const currentFen = () => view().fen;
 
@@ -207,11 +210,19 @@ import { MODES, ACCENTS } from './settings.js';
       const c = evalCache.get(st.fen);
       if (c && c.best && c.depth >= 10) { uci = c.best; color = '#7ff3ff'; }
     }
-    if (!uci) return '';
-    const [x1, y1] = xy(uci.slice(0, 2)), [x2, y2] = xy(uci.slice(2, 4));
-    const ax = x1 * 100 + 50, ay = y1 * 100 + 50, bx = x2 * 100 + 50, by = y2 * 100 + 50;
-    const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
-    return `<svg class="arrows" viewBox="0 0 800 800" aria-hidden="true"><defs><marker id="ah" markerWidth="3.4" markerHeight="3.4" refX="1.2" refY="1.7" orient="auto"><path d="M0,0 L3.4,1.7 L0,3.4 z" fill="${color}"/></marker></defs><line x1="${ax}" y1="${ay}" x2="${(bx - ux * 34).toFixed(1)}" y2="${(by - uy * 34).toFixed(1)}" stroke="${color}" stroke-width="20" stroke-linecap="round" opacity=".85" marker-end="url(#ah)"/></svg>`;
+    const list = [];
+    if (uci) list.push([uci, color, 'ah']);
+    if (st.threatArrow) list.push([st.threatArrow, '#e5484d', 'at']);
+    if (!list.length) return '';
+    let body = '', defs = '';
+    for (const [u, c, id] of list) {
+      const [x1, y1] = xy(u.slice(0, 2)), [x2, y2] = xy(u.slice(2, 4));
+      const ax = x1 * 100 + 50, ay = y1 * 100 + 50, bx = x2 * 100 + 50, by = y2 * 100 + 50;
+      const len = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / len, uy = (by - ay) / len;
+      defs += `<marker id="${id}" markerWidth="3.4" markerHeight="3.4" refX="1.2" refY="1.7" orient="auto"><path d="M0,0 L3.4,1.7 L0,3.4 z" fill="${c}"/></marker>`;
+      body += `<line x1="${ax}" y1="${ay}" x2="${(bx - ux * 34).toFixed(1)}" y2="${(by - uy * 34).toFixed(1)}" stroke="${c}" stroke-width="${id === 'at' ? 16 : 20}" stroke-linecap="round" opacity="${id === 'at' ? .75 : .85}" marker-end="url(#${id})"/>`;
+    }
+    return `<svg class="arrows" viewBox="0 0 800 800" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   }
 
   function renderEval(st) {
@@ -418,6 +429,8 @@ import { MODES, ACCENTS } from './settings.js';
 
   // ---------- live engine ----------
   const live = { running: false, target: null, fen: null, done: Promise.resolve() };
+  let liveInfo = { fen: null, d: 0, nps: 0 };
+  const fmtNps = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(n || 0);
   function liveFollow() {
     if (!S.live || reviewing || editing || mode === 'library') return;
     if (mode === 'play' && play.status !== 'over') return;
@@ -443,8 +456,9 @@ import { MODES, ACCENTS } from './settings.js';
         await eng.setMultiPV(Math.max(1, want));
         let pending = false;
         await eng.analyse(fen, S.liveDepth, {
-          onLines: (lines, d) => {
+          onLines: (lines, d, info) => {
             store(fen, lines, d);
+            liveInfo = { fen, d, nps: info ? info.nps : 0 };
             // At most about five screen updates a second, so lines and marks do not flicker.
             if (!pending) { pending = true; setTimeout(() => { pending = false; liveShow(fen); }, 200); }
           },
@@ -532,20 +546,36 @@ import { MODES, ACCENTS } from './settings.js';
     if (term) { $('edepth').textContent = ''; $('elines').innerHTML = `<p class="muted">${term.mate === 0 ? 'Checkmate.' : 'Draw.'}</p>`; return; }
     const c = evalCache.get(fen);
     if (!c) { $('edepth').textContent = ''; $('elines').innerHTML = '<p class="muted">Thinking…</p>'; return; }
-    $('edepth').textContent = 'depth ' + c.depth;
+    const searching = live.running && live.fen === fen && c.depth < S.liveDepth;
+    const nps = liveInfo.fen === fen && liveInfo.nps ? ` · ${fmtNps(liveInfo.nps)} n/s` : '';
+    $('edepth').textContent = `depth ${c.depth}${searching ? '/' + S.liveDepth : ''}${nps}`;
+    const pr = $('eprog'); pr.hidden = !searching; pr.firstChild.style.width = Math.min(100, c.depth / S.liveDepth * 100) + '%';
     const num = fen.split(' ')[5], turn = fen.split(' ')[1];
     $('elines').innerHTML = c.lines.slice(0, S.lines).map((l, k) => {
-      const sans = pvToSan(fen, l.pv, 12);
+      const sans = pvToSan(fen, l.pv, 14);
       let txt = '', n = +num;
       sans.forEach((s, j) => {
         const white = (turn === 'w') === (j % 2 === 0);
-        if (white) txt += `${n}. `; else if (j === 0) txt += `${n}… `;
-        txt += j === 0 ? `<em>${esc(s.san)}</em> ` : esc(s.san) + ' ';
+        if (white) txt += `<span class="mn">${n}.</span>`; else if (j === 0) txt += `<span class="mn">${n}…</span>`;
+        txt += `<button type="button" class="${j === 0 ? 'm1' : ''}" data-epv="${k}:${j}">${esc(s.san)}</button>`;
         if (!white) n++;
       });
       const w = winFromScore(l.score) >= 50;
-      return `<button type="button" class="eline" data-uci="${esc(l.uci)}" aria-label="Play ${esc(sans[0] ? sans[0].san : '')}"><b class="${w ? 'w' : 'k'}">${esc(scoreText(l.score))}</b><span>${txt}</span></button>`;
+      return `<div class="eline${k === 0 ? ' top' : ''}"><button type="button" class="ev ${w ? 'w' : 'k'}" data-epv="${k}:0" aria-label="Play ${esc(sans[0] ? sans[0].san : '')}">${esc(scoreText(l.score))}</button><span class="pv">${txt}</span></div>`;
     }).join('');
+    $('eLines').value = String(S.lines);
+  }
+  // Play an engine line on the board, up to the move you tapped, as a variation you can step through.
+  function playPv(fen, pv, upto) {
+    if (!canMove() || fen !== currentFen()) return;
+    let pushed = false;
+    for (const u of pv.slice(0, upto + 1)) {
+      if (!line) { if (!playUserMove(u.slice(0, 2), u.slice(2, 4), u[4])) break; continue; }   // may just step the game forward
+      const m = makeMoveObj(currentFen(), u.slice(0, 2), u.slice(2, 4), u[4]);
+      if (!m) break;
+      pushMove(line, m); pushed = true;
+    }
+    if (pushed) { if (line.kind === 'ana') saveAnalysis(); refresh(null); }
   }
 
   // ---------- players and report ----------
@@ -639,18 +669,36 @@ import { MODES, ACCENTS } from './settings.js';
       return;
     }
     const m = R.moves[cur - 1];
-    const side = m.color === 'w' ? 'White' : 'Black';
+    const side = m.color === 'w' ? 'White' : 'Black', opp = m.color === 'w' ? 'Black' : 'White';
     box.style.setProperty('--tone', tone(m.cls));
     let h = `<div class="in"><div class="head">${badge(m.cls)}<h3>${esc(m.san)} <span>${PHRASE[m.cls]}</span></h3></div>`;
     if (m.coach === undefined) m.coach = explain(m, R.evals[cur - 1], R.evals[cur], R.moves[cur - 2]) || '';
-    if (m.coach) h += `<p class="why">${esc(m.coach)}</p>`;
-    else if (WHY[m.cls]) h += `<p class="why">${WHY[m.cls]}</p>`;
     h += winBlock(side, m.winBefore, m.winAfter, scoreText(m.scoreAfter));
+    // What happened: the rule-based coach, grounded in the engine's evaluations.
+    const what = m.coach || WHY[m.cls] || '';
+    if (what) h += `<section class="cs"><h4>What happened</h4><p class="why">${esc(what)}</p></section>`;
+    // Better was: the engine's best move in the position before, with its line.
     const notBest = m.best && m.best !== m.uci && !['book', 'forced'].includes(m.cls);
-    if (notBest && m.bestLine.length) h += `<p class="why">Best was <b>${esc(m.bestLine[0].san)}</b>. Tap to play the line:</p><div class="line">${m.bestLine.map((s, k) => `<button type="button" data-line="${k}">${esc(s.san)}</button>`).join('')}</div>`;
-    else if (m.bestLine.length > 1) h += `<div class="line"><span class="muted">Engine line:</span>${m.bestLine.slice(0, 6).map((s, k) => `<button type="button" data-line="${k}">${esc(s.san)}</button>`).join('')}</div>`;
-    box.innerHTML = h + keyNav() + `<button class="btn" type="button" id="toAna">Open this position in the analysis board</button></div>`;
+    if (notBest && m.bestLine.length) {
+      h += `<section class="cs"><h4>Better was</h4><div class="line">${m.bestLine.map((x, k) => `<button type="button" data-line="${k}" class="${k ? '' : 'm1'}">${esc(x.san)}</button>`).join('')}</div></section>`;
+    } else if (m.bestLine.length > 1) {
+      h += `<section class="cs"><h4>Engine line</h4><div class="line">${m.bestLine.slice(0, 8).map((x, k) => `<button type="button" data-line="${k}">${esc(x.san)}</button>`).join('')}</div></section>`;
+    }
+    // The reply to watch: the opponent's best answer after this move, from the engine.
+    const after = R.evals[cur];
+    if (['mistake', 'miss', 'blunder'].includes(m.cls) && after && after.best && !terminalScore(m.fenAfter)) {
+      const pv = after.lines && after.lines[0] ? after.lines[0].pv : [after.best];
+      const t = pvToSan(m.fenAfter, pv, 6);
+      if (t.length) h += `<section class="cs threat"><h4>The reply to watch</h4><p>${opp} can answer with <b>${esc(t[0].san)}</b>${after.score ? ` (${esc(scoreText(after.score))})` : ''}.</p><div class="line">${t.map((x, k) => `<button type="button" data-threat="${k}">${esc(x.san)}</button>`).join('')}</div></section>`;
+    }
+    if (TIP[m.cls]) h += `<section class="cs"><h4>Tip</h4><p>${TIP[m.cls]}</p></section>`;
+    box.innerHTML = h + `<div class="cacts">${keyNav()}<button class="btn sm ghost" type="button" id="toAna">Open in Analysis Board</button></div></div>`;
   }
+  const TIP = {
+    blunder: 'Before each move, look at every check, capture and threat your opponent could reply with.',
+    mistake: 'When a move gives up the advantage, compare it with one or two other candidates first.',
+    miss: 'After your opponent slips, slow down: there is often a stronger move than the obvious one.',
+  };
   function winBlock(side, wb, wa, evalText) {
     return `<div class="wc"><div class="lbl"><span>${side}'s winning chance</span><b>${Math.round(wb)}% → ${Math.round(wa)}%</b></div>
       <div class="track"><i class="was" style="width:${wb.toFixed(1)}%"></i><i class="now" style="width:${wa.toFixed(1)}%"></i></div>
@@ -1176,7 +1224,7 @@ import { MODES, ACCENTS } from './settings.js';
     saveSettings(S);
     applySettings(S);
     if (k === 'pieces') renderSettings();
-    if (engineChange) { const fen = currentFen(); evalCache.delete(fen); if (live.running && engine) engine.stop(); }
+    if (engineChange) { evalCache.delete(currentFen()); live.fen = null; }
     renderPlayers(); renderBoard(null); renderPanels(); drawGraph();
     if (editing) renderPalette();
     liveFollow();
@@ -1636,6 +1684,8 @@ import { MODES, ACCENTS } from './settings.js';
   $('moves').onclick = e => { const b = e.target.closest('[data-p]'); if (b) go(+b.dataset.p); };
   $('comment').onclick = e => {
     const l = e.target.closest('[data-line]'); if (l) return startPreview(+l.dataset.line);
+    const t = e.target.closest('[data-threat]');
+    if (t) { const after = R.evals[cur]; const pv = after.lines && after.lines[0] ? after.lines[0].pv : [after.best]; return playPv(currentFen(), pv, +t.dataset.threat); }
     const v = e.target.closest('[data-pv]');
     if (v) { const k = +v.dataset.pv; const anim = k === preview.idx + 1 ? { move: preview.line[k], dir: 1 } : null; preview.idx = k; refresh(anim); return; }
     if (e.target.closest('#pvBack')) return go(cur);
@@ -1650,10 +1700,12 @@ import { MODES, ACCENTS } from './settings.js';
     if (e.target.closest('#lnClear')) { line.moves.length = 0; return setLineIdx(0); }
   };
   $('elines').onclick = e => {
-    const b = e.target.closest('[data-uci]'); if (!b || !canMove()) return;
-    const u = b.dataset.uci;
-    playUserMove(u.slice(0, 2), u.slice(2, 4), u[4]);
+    const b = e.target.closest('[data-epv]'); if (!b) return;
+    const fen = currentFen(), c = evalCache.get(fen); if (!c) return;
+    const [k, j] = b.dataset.epv.split(':').map(Number);
+    if (c.lines[k]) playPv(fen, c.lines[k].pv, j);
   };
+  $('eLines').onchange = e => changeSetting('lines', +e.target.value);
   $('liveToggle').onchange = e => { S = { ...S, live: e.target.checked }; saveSettings(S); if (!S.live) liveStop(); refresh(null); };
   $('gwrap').onclick = e => { if (!R) return; const r = $('gwrap').getBoundingClientRect(); go(Math.round((e.clientX - r.left) / r.width * R.moves.length)); };
   $('tabMoves').onclick = () => setTab('moves');

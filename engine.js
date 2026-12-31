@@ -88,7 +88,7 @@ export class Engine {
       lines[k - 1] = { uci: pv[0], pv, score, depth: d };
       if (d > reached) reached = d;
       if (this.onProgress) this.onProgress(d);
-      if (onLines) onLines(lines.filter(Boolean), d);
+      if (onLines) onLines(lines.filter(Boolean), d, { nodes: +get('nodes') || 0, nps: +get('nps') || 0 });
     };
     const done = this.wait(l => l.startsWith('bestmove'), 600000);
     this.send(`position fen ${fen}`);
