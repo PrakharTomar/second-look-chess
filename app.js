@@ -300,6 +300,13 @@ import { renderLobby } from './app/views/online.js';
   function legalTargets(from) {
     try { return new Chess(currentFen()).moves({ square: from, verbose: true }); } catch { return []; }
   }
+  // Select a square without redrawing the pieces, so picking a piece up costs nothing.
+  function showSel(sq) {
+    sel = sq;
+    const old = $('hls').querySelector('.hl.sel'); if (old) old.remove();
+    if (sq) $('hls').insertAdjacentHTML('beforeend', `<i class="hl sel" style="transform:${place(sq)}"></i>`);
+    renderDots();
+  }
   function renderDots() {
     if (!sel || editing) { $('dots').innerHTML = ''; return; }
     $('dots').innerHTML = legalTargets(sel).map(m => `<i class="dot${m.captured ? ' cap' : ''}" style="transform:${place(m.to)}"></i>`).join('');
@@ -315,12 +322,13 @@ import { renderLobby } from './app/views/online.js';
     });
   }
 
-  async function tryMove(from, to) {
+  // dropped: the piece was dragged there, so it lands at once instead of sliding from its square
+  async function tryMove(from, to, dropped = false) {
     const targets = legalTargets(from).filter(m => m.to === to);
     if (!targets.length) return false;
     let promo;
     if (targets.some(m => m.promotion)) { promo = await askPromotion(targets[0].color); if (!promo) return false; }
-    return playUserMove(from, to, promo);
+    return playUserMove(from, to, promo, dropped);
   }
 
   function makeMoveObj(fen, from, to, promo) {
@@ -331,13 +339,13 @@ import { renderLobby } from './app/views/online.js';
     return { san: mv.san, uci: mv.from + mv.to + (mv.promotion || ''), from: mv.from, to: mv.to, piece: mv.piece, captured: mv.captured || null, color: mv.color, fenBefore: mv.before, fenAfter: mv.after, cls: null };
   }
 
-  function playUserMove(from, to, promo) {
+  function playUserMove(from, to, promo, dropped = false) {
     const fen = currentFen();
     const m = makeMoveObj(fen, from, to, promo);
     if (!m) return false;
     sel = null;
     if (mode === 'review' && !line) {
-      if (!preview && R && cur < R.moves.length && R.moves[cur].uci === m.uci) { go(cur + 1); return true; }
+      if (!preview && R && cur < R.moves.length && R.moves[cur].uci === m.uci) { go(cur + 1, { dropped }); return true; }
       stopPlay();
       line = { kind: 'var', startFen: fen, base: cur, moves: [], idx: 0 };
       preview = null;
@@ -354,7 +362,7 @@ import { renderLobby } from './app/views/online.js';
     pushMove(line, m);
     if (line.kind === 'live') sendLiveMove(m);
     sound(m);
-    refresh({ move: m, dir: 1 });
+    refresh(dropped ? null : { move: m, dir: 1 });
     if (line.kind === 'ana') saveAnalysis();
     if (line.kind === 'play') afterPlayMove();
     if (line.kind === 'prac' && prac.state === 'solve' && line.idx === 1) checkPuzzle(m);
@@ -419,17 +427,17 @@ import { renderLobby } from './app/views/online.js';
     const p = c.get(sq);
     if (sel && sel !== sq && legalTargets(sel).some(m => m.to === sq)) { const f = sel; sel = null; tryMove(f, sq); return; }
     if (p && p.color === c.turn()) {
-      sel = sq; renderBoard(null);
+      showSel(sq);
       ptr = { id: e.pointerId, sq, x: e.clientX, y: e.clientY, drag: null, piece: p };
       $('board').setPointerCapture(e.pointerId);
     } else {
-      if (sel) { sel = null; renderBoard(null); }
+      if (sel) showSel(null);
       ptr = { id: e.pointerId, swipe: true, x: e.clientX, y: e.clientY };
     }
   });
   $('board').addEventListener('pointermove', e => {
     if (!ptr || ptr.swipe || e.pointerId !== ptr.id) return;
-    if (!ptr.drag && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 6) {
+    if (!ptr.drag && Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 3) {
       const size = $('board').getBoundingClientRect().width / 8;
       const g = document.createElement('i');
       g.className = `drag pc ${ptr.piece.color}${ptr.piece.type.toUpperCase()}`;
@@ -439,7 +447,7 @@ import { renderLobby } from './app/views/online.js';
       const orig = $('pcs').querySelector(`[data-sq="${ptr.sq}"]`);
       if (orig) orig.classList.add('lift');
     }
-    if (ptr.drag) { ptr.drag.style.left = e.clientX + 'px'; ptr.drag.style.top = e.clientY + 'px'; }
+    if (ptr.drag) ptr.drag.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0) translate(-50%,-55%) scale(1.1)`;
   });
   const endPtr = e => {
     if (!ptr || e.pointerId !== ptr.id) return;
@@ -452,8 +460,8 @@ import { renderLobby } from './app/views/online.js';
     if (p.drag) {
       p.drag.remove();
       const to = e.type === 'pointerup' ? squareAt(e) : null;
-      if (to && to !== p.sq && legalTargets(p.sq).some(m => m.to === to)) { sel = null; tryMove(p.sq, to); }
-      else renderBoard(null);
+      if (to && to !== p.sq && legalTargets(p.sq).some(m => m.to === to)) { sel = null; tryMove(p.sq, to, true); }
+      else { const orig = $('pcs').querySelector(`[data-sq="${p.sq}"]`); if (orig) orig.classList.remove('lift'); }
     }
   };
   $('board').addEventListener('pointerup', endPtr);
@@ -868,7 +876,7 @@ import { renderLobby } from './app/views/online.js';
     if (!wasLine && cur === prev + 1) anim = { move: R.moves[cur - 1], dir: 1 };
     else if (!wasLine && cur === prev - 1) anim = { move: R.moves[prev - 1], dir: -1 };
     if (anim && anim.dir === 1) sound(anim.move);
-    refresh(anim);
+    refresh(opts.dropped ? null : anim);
     if (!opts.keepPlay && playTimer && cur !== prev + 1) stopPlay();
   }
   function setLineIdx(k) {

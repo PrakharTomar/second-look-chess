@@ -34,7 +34,7 @@
 @keyframes gone{to{opacity:0;transform:scale(.7)}}
 .pc.appear{animation:appear .24s var(--ease)}
 @keyframes appear{from{opacity:0;transform:scale(.8)}}
-.drag{position:fixed;z-index:60;pointer-events:none;background-size:100% 100%;transform:translate(-50%,-55%) scale(1.1);filter:drop-shadow(0 8px 10px rgba(0,0,0,.4))}
+.drag{position:fixed;left:0;top:0;z-index:60;pointer-events:none;background-size:100% 100%;will-change:transform;filter:drop-shadow(0 8px 10px rgba(0,0,0,.4))}
 .dot{position:absolute;width:12.5%;height:12.5%;display:grid;place-items:center}
 .dot::after{content:"";width:28%;height:28%;border-radius:50%;background:rgba(15,20,35,.32)}
 .dot.cap::after{width:90%;height:90%;background:none;border:4px solid rgba(15,20,35,.32)}
