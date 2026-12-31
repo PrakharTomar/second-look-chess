@@ -11,6 +11,9 @@ import { explain, estimateRating } from './coach.js';
 import { listGames, getGame, saveGame, removeGame, restoreGame, gameId, trimEvals } from './library.js';
 import { canImport, fetchGames } from './importer.js';
 import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
+import { initRouter, setRoute, WORKSPACE, TITLES } from './app/router.js';
+import { renderDashboard } from './app/views/dashboard.js';
+import { MODES, ACCENTS } from './settings.js';
 
 {
   const $ = id => document.getElementById(id);
@@ -507,7 +510,7 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
       const me = current && current.side === c;
       const moves = R.moves.filter(x => x.color === c).length;
       const perf = moves >= 8 ? estimateRating(R.accuracy[c]) : null;
-      return `<div class="who"><svg viewBox="0 0 66 66" aria-hidden="true"><defs><linearGradient id="ag${c}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#2f5bff"/></linearGradient></defs><circle cx="33" cy="33" r="28" fill="none" stroke="rgba(127,140,170,.2)" stroke-width="7"/><circle class="arc" data-off="${(C * (1 - a / 100)).toFixed(1)}" cx="33" cy="33" r="28" fill="none" stroke="url(#ag${c})" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" transform="rotate(-90 33 33)"/><text x="33" y="38.5" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="800" font-size="16" fill="currentColor" data-acc="${a}">0</text></svg><div><small>${c === 'w' ? 'White' : 'Black'} accuracy${me ? ' · you' : ''}</small><b>${esc(nameOf(h, c))}</b>${perf ? `<em>Played like about ${perf}</em>` : ''}<div class="pills">${pills}</div></div></div>`;
+      return `<div class="who"><svg viewBox="0 0 66 66" aria-hidden="true"><defs><linearGradient id="ag${c}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7ff3ff"/><stop offset="1" stop-color="#2f5bff"/></linearGradient></defs><circle cx="33" cy="33" r="28" fill="none" stroke="rgba(127,140,170,.2)" stroke-width="7"/><circle class="arc" data-off="${(C * (1 - a / 100)).toFixed(1)}" cx="33" cy="33" r="28" fill="none" stroke="url(#ag${c})" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}" transform="rotate(-90 33 33)"/><text x="33" y="38.5" text-anchor="middle" font-family="Outfit,sans-serif" font-weight="800" font-size="16" fill="currentColor" data-acc="${a}">0</text></svg><div><small>${c === 'w' ? 'White' : 'Black'} accuracy${me ? ' · you' : ''}</small><b>${esc(nameOf(h, c))}</b>${perf ? `<em>Played like ≈${perf}</em>` : ''}<div class="pills">${pills}</div></div></div>`;
     };
     const bits = [];
     if (R.opening) bits.push(`<b>${esc(R.opening)}</b>${R.eco ? ' (' + esc(R.eco) + ')' : ''}`);
@@ -650,7 +653,6 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
   // ---------- layout per mode ----------
   function renderPanels() {
     const inReview = mode === 'review' && !editing;
-    document.querySelector('.app').classList.toggle('wide', mode === 'library');
     $('report').hidden = !inReview || !R;
     $('graphCard').hidden = !inReview || !R;
     $('tabsCard').hidden = !inReview || !R;
@@ -662,8 +664,7 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
     $('libCard').hidden = mode !== 'library';
     $('engineCard').hidden = editing || mode === 'library' || (mode === 'play' && play.status !== 'over') || (mode === 'practice' && (prac.state === 'solve' || prac.state === 'empty'));
     $('editCard').hidden = !editing;
-    $('newBtn').hidden = !(mode === 'review' || mode === 'library');
-    for (const [id, m] of [['mReview', 'review'], ['mAnalysis', 'analysis'], ['mPlay', 'play'], ['mPractice', 'practice'], ['mLibrary', 'library']]) $(id).setAttribute('aria-pressed', String(mode === m));
+    setPtabs();
     $('bPlay').setAttribute('aria-label', mode === 'analysis' ? "Play the engine's best move" : 'Play through the game');
     $('bPlay').disabled = editing || !(mode === 'review' || mode === 'analysis');
     for (const id of ['bStart', 'bPrev', 'bNext', 'bEnd', 'bFlip']) $(id).disabled = editing || mode === 'library';
@@ -781,8 +782,88 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
     if (m === 'play' && play.line) flipped = play.color === 'b';
     if (m === 'review' || m === 'analysis') { if (mode === 'review' && current && current.side) flipped = current.side === 'b'; }
     drawSquares(); renderPlayers(); refresh(null);
+    if (routerReady) { showView(m); setRoute(m); }
     window.scrollTo({ top: 0, behavior: still() ? 'auto' : 'smooth' });
   }
+
+  // ---------- views and routes ----------
+  let curView = null, routerReady = false;
+  function showView(v) {
+    curView = v;
+    const key = WORKSPACE.has(v) ? 'workspace' : v;
+    document.querySelectorAll('[data-v]').forEach(sec => { sec.hidden = sec.dataset.v !== key; });
+    document.querySelectorAll('[data-view]').forEach(a => {
+      const on = a.dataset.view === v || (a.dataset.view === 'more' && ['practice', 'library', 'stats', 'online', 'settings'].includes(v));
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    $('topTitle').textContent = TITLES[v] || 'Second Look';
+    $('moreSheet').hidden = true;
+    document.title = v === 'home' ? 'Second Look chess review' : `${TITLES[v]} · Second Look`;
+  }
+  function route(v) {
+    if (WORKSPACE.has(v) || v === 'library') {
+      if (v === 'practice' && mode !== 'practice') { prac.list = null; prac.line = null; }
+      showView(v);
+      if (v !== mode || editing) setMode(v); else refresh(null);
+      return;
+    }
+    stopPlay();
+    if (v === 'settings') renderSettings();
+    if (v === 'home') renderHome();
+    if (v === 'stats') renderStats();
+    if (v === 'online') renderOnline();
+    showView(v);
+    window.scrollTo({ top: 0 });
+  }
+
+  // Panel tabs on phones: one group of the side panel at a time.
+  const PT_LABEL = { review: 'Coach', analysis: 'Position', play: 'Game', practice: 'Puzzle' };
+  function setPtabs() {
+    const has = {
+      coach: true,
+      engine: !$('engineCard').hidden,
+      moves: mode === 'review' && !!R,
+      stats: mode === 'review' && !!R,
+    };
+    const tabs = $('ptabs');
+    tabs.querySelector('[data-pt=coach]').textContent = PT_LABEL[mode] || 'Coach';
+    tabs.querySelectorAll('[data-pt]').forEach(b => { b.hidden = !has[b.dataset.pt]; });
+    tabs.hidden = Object.values(has).filter(Boolean).length < 2;
+    const ws = $('ws');
+    if (!has[ws.dataset.ptab]) pickPtab('coach');
+  }
+  function pickPtab(t) {
+    $('ws').dataset.ptab = t;
+    $('ptabs').querySelectorAll('[data-pt]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.pt === t)));
+    if (t === 'moves') syncMoveList();
+    if (t === 'stats') requestAnimationFrame(() => drawGraph());
+  }
+  $('ptabs').addEventListener('click', e => { const b = e.target.closest('[data-pt]'); if (b) pickPtab(b.dataset.pt); });
+
+  // Sidebar collapse (desktop) and the "More" sheet (phone).
+  const NAVKEY = 'secondlook.navCollapsed';
+  try { if (localStorage.getItem(NAVKEY) === '1') $('shell').classList.add('collapsed'); } catch {}
+  $('navCollapse').onclick = () => {
+    const c = $('shell').classList.toggle('collapsed');
+    try { localStorage.setItem(NAVKEY, c ? '1' : '0'); } catch {}
+  };
+  $('moreBtn').onclick = () => { $('moreSheet').hidden = false; };
+  $('moreSheet').addEventListener('click', e => { if (e.target === $('moreSheet')) $('moreSheet').hidden = true; });
+
+  function renderHome() {
+    $('homeBody').innerHTML = renderDashboard({ games: listGames(), settings: S, hasReview: !!R, current: R ? `${nameOf(R.headers, 'w')} vs ${nameOf(R.headers, 'b')}` : '' });
+  }
+  $('homeBody').addEventListener('click', e => {
+    const a = e.target.closest('[data-act]');
+    if (a) {
+      if (a.dataset.act === 'paste') return openSheet('paste');
+      $(a.dataset.act === 'import-li' ? 'siteLi' : 'siteCc').checked = true;
+      return openSheet('import');
+    }
+    const o = e.target.closest('[data-open]'); if (o) openFromLibrary(o.dataset.open);
+  });
+  function renderStats() { $('statsBody').innerHTML = '<div class="vhead"><div><h1>Statistics</h1><p>Your statistics arrive in stage 6.</p></div></div>'; }
+  function renderOnline() { $('onlineBody').innerHTML = '<div class="vhead"><div><h1>Play Online</h1><p>Online games need a game server. The plan comes to you first.</p></div></div>'; }
   function openAnalysisAt(fen) {
     anaLine = { kind: 'ana', startFen: fen, base: null, moves: [], idx: 0 };
     saveAnalysis();
@@ -887,6 +968,7 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
     renderPlayers(); renderReport();
     $('copyOut').hidden = true; $('copyMsg').textContent = '';
     if (mode !== 'review') { mode = 'review'; }
+    if (routerReady) { showView('review'); setRoute('review'); }
     drawGraph();
     go(src.cur != null ? src.cur : 0);
   }
@@ -1005,7 +1087,8 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
 
   // ---------- settings sheet ----------
   function renderSettings() {
-    $('swUi').innerHTML = Object.entries(UI_THEMES).map(([k, t]) => `<input type="radio" name="sui" id="ui_${k}" value="${k}"${S.ui === k ? ' checked' : ''}><label for="ui_${k}"><span class="mini" style="grid-template-columns:1fr;background:${t.v.bg};border:1px solid ${t.v.line}"><span style="margin:12px 8px;border-radius:6px;background:${t.v.panel2};box-shadow:inset 0 -6px 0 ${t.v.accent}"></span></span>${t.name}</label>`).join('');
+    $('swUi').innerHTML = Object.entries(MODES).map(([k, t]) => `<input type="radio" name="sui" id="ui_${k}" value="${k}"${S.mode === k ? ' checked' : ''}><label for="ui_${k}"><span class="mini" style="grid-template-columns:1fr;background:${t.v.bg};border:1px solid ${t.v.border}"><span style="margin:10px 7px;border-radius:4px;background:${t.v.s2};border:1px solid ${t.v.border}"></span></span>${t.name}</label>`).join('');
+    $('swAccent').innerHTML = Object.entries(ACCENTS).map(([k, a]) => `<input type="radio" name="sac" id="ac_${k}" value="${k}"${S.accent === k ? ' checked' : ''}><label for="ac_${k}"><span class="mini" style="background:${(MODES[S.mode] || MODES.dark).scheme === 'light' ? a.light : a.dark}"></span>${a.name}</label>`).join('');
     $('swBoard').innerHTML = Object.entries(BOARDS).map(([k, b]) => `<input type="radio" name="sbd" id="bd_${k}" value="${k}"${S.board === k ? ' checked' : ''}><label for="bd_${k}"><span class="mini"><i style="background:${b.l}"></i><i style="background:${b.d}"></i><i style="background:${b.d}"></i><i style="background:${b.l}"></i></span>${b.name}</label>`).join('');
     $('swPieces').innerHTML = Object.entries(PIECE_SETS).map(([k, p]) => `<input type="radio" name="spc" id="pc_${k}" value="${k}"${S.pieces === k ? ' checked' : ''}><label for="pc_${k}"><span class="mini" style="grid-template-columns:1fr 1fr;background:var(--sq-l)"><i class="pv" style="width:28px;height:56px;background:${pieceUrl(k, 'w', 'N')} center/28px 28px no-repeat"></i><i class="pv" style="width:28px;height:56px;background:var(--sq-d) ${pieceUrl(k, 'b', 'N')} center/28px 28px no-repeat"></i></span>${p.name}</label>`).join('');
     $('sCc').value = S.ccUser || ''; $('sLi').value = S.liUser || '';
@@ -1026,7 +1109,8 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
   }
   $('setSheet').addEventListener('change', e => {
     const t = e.target;
-    if (t.name === 'sui') changeSetting('ui', t.value);
+    if (t.name === 'sui') { changeSetting('mode', t.value); renderSettings(); }
+    else if (t.name === 'sac') changeSetting('accent', t.value);
     else if (t.name === 'sbd') changeSetting('board', t.value);
     else if (t.name === 'spc') changeSetting('pieces', t.value);
     else if (t.name === 'lines') changeSetting('lines', +t.value);
@@ -1443,11 +1527,6 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
   $('bEnd').onclick = last;
   $('bPlay').onclick = togglePlay;
   $('bFlip').onclick = () => { flipped = !flipped; drawSquares(); renderPlayers(); renderBoard(null); };
-  $('mReview').onclick = () => setMode('review');
-  $('mAnalysis').onclick = () => setMode('analysis');
-  $('mPlay').onclick = () => setMode('play');
-  $('mPractice').onclick = () => { prac.list = null; prac.line = null; setMode('practice'); };
-  $('mLibrary').onclick = () => setMode('library');
   $('playCard').addEventListener('input', e => {
     if (e.target.id === 'lvl') { play.level = +e.target.value; renderPlayCard(); const r = $('lvl'); if (r) r.focus(); }
     if (e.target.name === 'pcol') play.pick = e.target.value;
@@ -1509,8 +1588,7 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
   $('newBtn').onclick = openSheet;
   $('closeSheet').onclick = closeSheet;
   $('sheet').onclick = e => { if (e.target === $('sheet') && R && $('progView').hidden) closeSheet(); };
-  $('setBtn').onclick = () => { renderSettings(); $('setSheet').hidden = false; };
-  $('setDone').onclick = () => { $('setSheet').hidden = true; };
+  $('newBtn2').onclick = () => openSheet();
   if (canUpdate()) {
     $('aboutApp').hidden = false;
     $('verTxt').textContent = `Second Look ${appVersion() || ''}`;
@@ -1606,6 +1684,8 @@ import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
     else if (samples.opera) loadSample('opera', false);
     else { renderPanels(); openSheet(); }
     if (data.mode === 'analysis') setMode('analysis');
+    routerReady = true;
+    initRouter(route);
   }
   if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
 }

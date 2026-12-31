@@ -1,0 +1,35 @@
+/* Second Look design tokens. Themes in settings.js override the colour set.
+   License: GPL-3.0-or-later. */
+@font-face{font-family:Outfit;font-weight:600;font-display:swap;src:url(../fonts/outfit-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Outfit;font-weight:700;font-display:swap;src:url(../fonts/outfit-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:500;font-display:swap;src:url(../fonts/inter-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(../fonts/inter-latin-600-normal.woff2) format("woff2")}
+:root{
+  /* colour (Midnight) */
+  --bg:#0e1116;--s1:#151a21;--s2:#1c222b;--s3:#252c37;--border:#2a313c;
+  --t1:#e8ebf0;--t2:#a3abb8;--t3:#6e7685;--accent:#3ba6f5;--on-accent:#fff;
+  --accent-soft:color-mix(in srgb,var(--accent) 15%,transparent);
+  --danger:#e5484d;--ok:#3fb68b;
+  /* move labels: one red-to-blue scale, flat */
+  --blunder:#e5484d;--miss:#e0567f;--mistake:#ef7b3e;--inaccuracy:#e9b43a;--book:#a8916f;--forced:#8b93a3;
+  --good:#6db67a;--excellent:#2fb39a;--best:#2aa3d6;--great:#4a7cf0;--brilliant:#22c3e6;
+  /* board */
+  --sq-l:#e8e3d8;--sq-d:#8a93a8;
+  /* type */
+  --font:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-d:Outfit,Inter,system-ui,sans-serif;
+  --fs-12:12px;--fs-13:13px;--fs-14:14px;--fs-16:16px;--fs-20:20px;--fs-24:24px;--fs-32:32px;
+  /* space, shape, motion */
+  --sp1:4px;--sp2:8px;--sp3:12px;--sp4:16px;--sp5:24px;--sp6:32px;--sp7:48px;
+  --r1:4px;--r2:8px;--r3:12px;
+  --ease:cubic-bezier(.2,.7,.2,1);--t-fast:120ms;--t-mid:180ms;--t-move:220ms;
+  --shadow-float:0 16px 40px -12px rgba(0,0,0,.55),0 0 0 1px var(--border);
+  /* layout */
+  --nav-w:232px;--rail-w:64px;--top-h:52px;--tab-h:58px;--panel-w:400px;
+  --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+  /* names older code still uses */
+  --ink:var(--t1);--mute:var(--t2);--muted:var(--t2);--line:var(--border);--panel:var(--s1);--panel2:var(--s2);--panel3:var(--s3);
+  --field:var(--bg);--accent2:var(--accent);
+}

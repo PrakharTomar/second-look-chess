@@ -1,0 +1,97 @@
+/* Logo: flat black-and-white mark that follows the theme (light tile on dark, dark tile on light) */
+.logo .lg-t{fill:var(--t1)}
+.logo .lg-m{fill:var(--bg)}
+.logo .lg-r{fill:none;stroke:var(--bg);stroke-width:2.2}
+
+/* "More" sheet on phones */
+.morepane{display:grid;gap:2px;padding-top:var(--sp3)!important}
+.morepane a{display:flex;align-items:center;gap:var(--sp3);min-height:52px;padding:0 var(--sp3);border-radius:var(--r2);font-weight:500;font-size:var(--fs-16)}
+.morepane a:hover{background:var(--s2)}
+.morepane svg{width:22px;height:22px;color:var(--t2)}
+.morepane .soon,.nav .soon{margin-inline-start:auto;font-size:11px;color:var(--t3);border:1px solid var(--border);border-radius:var(--r1);padding:0 5px;line-height:18px}
+
+/* About text in Settings */
+.about{display:grid;gap:var(--sp4)}
+.about h3{font:600 var(--fs-14) var(--font);margin:0 0 4px!important}
+.about p{color:var(--t2);margin:0}
+.scale{height:4px;border-radius:2px;margin:var(--sp3) 0 0;background:linear-gradient(90deg,var(--blunder),var(--mistake),var(--inaccuracy),var(--good),var(--excellent),var(--best),var(--brilliant))}
+.accents label .mini{border-radius:50%;width:28px;height:28px}
+
+/* Phone: workspace as one column, panel tabs under the board */
+@media(max-width:899px){
+  .ws{display:flex;flex-direction:column;align-items:stretch}
+  .ws-main,.ws-side,.ws-scroll{display:contents}
+  .ws .player,.ws .boardrow,.ws-main>.controls{margin-inline:calc(var(--sp3) + var(--safe-l)) calc(var(--sp3) + var(--safe-r));width:auto;max-width:none}
+  .ws .player{order:1;padding-inline-start:calc(var(--evalw) + var(--sp2))}
+  .ws #pTop{margin-top:var(--sp2)}
+  .ws .boardrow{order:2}
+  .ws #pBot{order:3}
+  .ws-main>.controls{order:4;margin-top:var(--sp1);margin-bottom:var(--sp3)}
+  .ws .ptabs{order:5}
+  .ws #report{order:6}
+  .ws #graphCard{order:7;padding:var(--sp3) var(--sp4)!important;width:auto;max-width:none;margin:0}
+  .ws-scroll>.card{order:8}
+  .ws .card{border:0;border-radius:0;background:none;border-bottom:1px solid var(--border)}
+  .ws .ptabs{background:var(--bg)}
+}
+@media(min-width:900px){.ws-main #graphCard{margin-top:var(--sp1)}}
+@media(min-width:700px) and (max-width:899px){.ws .boardrow,.ws .player,.ws-main>.controls{width:min(100% - 24px,calc(100svh - 300px));align-self:center;margin-inline:auto}}
+/* desktop: graph and controls line up with the board, not the eval bar */
+@media(min-width:900px){.ws-main>.controls,.ws-main>#graphCard{width:100%;max-width:var(--board-max);padding-inline-start:0;margin-inline-start:0}
+  .ws-main>.controls{border:0;background:none;padding:0}
+  .ws-main{grid-template-columns:var(--evalw) minmax(0,1fr);column-gap:var(--sp2);justify-items:stretch;width:100%;max-width:calc(var(--board-max) + var(--evalw) + var(--sp2));margin-inline:auto}
+  .ws-main>.boardrow{grid-column:1/-1;max-width:none}
+  .ws-main>.player{grid-column:2;max-width:none;padding-inline-start:0}
+  .ws-main>.controls,.ws-main>#graphCard{grid-column:2;max-width:none}
+}
+
+/* Dashboard */
+.dash{display:grid;gap:var(--sp5)}
+.dhead h1{font:600 var(--fs-32)/1.15 var(--font-d);letter-spacing:-.02em}
+.dhead p{color:var(--t2);margin:var(--sp1) 0 0}
+.dimport{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp3)}
+.dact{display:flex;align-items:center;gap:var(--sp3);text-align:start;min-height:72px;padding:var(--sp3) var(--sp4);border-radius:var(--r3);border:1px solid var(--border);background:var(--s1);transition:background var(--t-fast),border-color var(--t-fast)}
+.dact:hover{background:var(--s2)}
+.dact svg{width:22px;height:22px;flex:none;color:var(--t2)}
+.dact b{display:block;font-weight:600}
+.dact small{display:block;color:var(--t3);font-size:var(--fs-13);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dact.primary{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.dact.primary svg,.dact.primary small{color:inherit;opacity:.85}
+.dact.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--sp3)}
+.dpanel{background:var(--s1);border:1px solid var(--border);border-radius:var(--r3);padding:var(--sp4)}
+.dlist{display:grid;margin:0 calc(-1 * var(--sp2))}
+.drow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp3);align-items:center;min-height:52px;padding:0 var(--sp2);border:0;border-radius:var(--r2);background:none;text-align:start;width:100%}
+.drow:hover{background:var(--s2)}
+.dmain{display:grid}
+.drow .s{font-size:var(--fs-12);color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dacc{font:600 var(--fs-16) var(--font-d)}
+.dempty{display:grid;gap:var(--sp3);justify-items:start;color:var(--t2)}
+.dempty p{margin:0}
+.dnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp3)}
+.dnums b{display:block;font:600 var(--fs-24)/1.1 var(--font-d)}
+.dnums small{color:var(--t3);font-size:var(--fs-12)}
+.dspark{height:80px;margin-top:var(--sp4);display:grid;align-items:center}
+.dspark svg{width:100%;height:80px}
+.dspark a{color:var(--accent)}
+.dwdl{display:flex;height:6px;border-radius:3px;overflow:hidden;gap:2px;margin-top:var(--sp4)}
+.dwdl .w{background:var(--ok)}.dwdl .d{background:var(--forced)}.dwdl .l{background:var(--danger)}
+.dwdlt{display:flex;justify-content:space-between;font-size:var(--fs-12);color:var(--t3);margin:6px 0 0}
+.dquick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp3)}
+.dq{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp3);align-items:center;padding:var(--sp3) var(--sp4);border-radius:var(--r3);border:1px solid var(--border);transition:background var(--t-fast)}
+.dq:hover{background:var(--s1)}
+.dq svg{width:20px;height:20px;color:var(--t2)}
+.dq svg:last-child{width:16px;height:16px;color:var(--t3)}
+.dq b{display:block;font-weight:600}
+.dq small{display:block;color:var(--t3);font-size:var(--fs-12)}
+@media(max-width:1099px){.dquick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:899px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:699px){
+  .dhead h1{font-size:var(--fs-24)}
+  .dimport{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .dimport .primary{grid-column:1/-1}
+  .dact{min-height:60px}
+  .dquick{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--border);border-radius:var(--r3);overflow:hidden}
+  .dq{border:0;border-radius:0;border-bottom:1px solid var(--border)}
+  .dq:last-child{border-bottom:0}
+}
