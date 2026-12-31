@@ -42,7 +42,7 @@ function chart(points) {
 export function renderStatsView(games, settings) {
   const head = `<div class="vhead"><div><h1>Statistics</h1><p>From the games reviewed on this device.</p></div></div>`;
   const mine = games.filter(g => g.side);
-  if (!games.length) return head + `<div class="empty"><p class="muted">Review or import a few games and your statistics appear here.</p><a class="btn primary" href="#/">Go to Home</a></div>`;
+  if (!games.length) return head + `<div class="empty"><p class="muted">No games yet. Review or import a few, and your results, accuracy and openings show here.</p><button class="btn primary" type="button" data-act="import">Import my games</button></div>`;
   const all = wdl(mine), acc = avgAcc(mine);
   const note = mine.length < games.length ? `<p class="muted snote">${games.length - mine.length} of ${games.length} games are not counted because the app does not know which side you played. ${settings.ccUser || settings.liUser ? '' : 'Add your usernames in <a href="#/settings">Settings</a>.'}</p>` : '';
   const points = mine.filter(g => myAccuracy(g) != null).slice(0, 40).reverse().map(g => ({ v: myAccuracy(g), label: g.side === 'w' ? `vs ${g.black}` : `vs ${g.white}` }));

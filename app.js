@@ -959,7 +959,13 @@ import { renderLobby } from './app/views/online.js';
   }
 
   // ---------- views and routes ----------
-  let curView = null, routerReady = false;
+  let curView = null, routerReady = false, navCount = 0;
+  // Pages reached from More or the gear, which get a back arrow in the phone's top bar.
+  const SUB_VIEWS = new Set(['settings', 'library', 'stats', 'online', 'practice']);
+  function goBackInApp() {
+    if (navCount > 1) history.back();
+    else { setRoute('home'); route('home'); }
+  }
   function showView(v) {
     curView = v;
     const key = WORKSPACE.has(v) ? 'workspace' : v;
@@ -969,10 +975,15 @@ import { renderLobby } from './app/views/online.js';
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $('topTitle').textContent = TITLES[v] || 'Second Look';
+    const sub = SUB_VIEWS.has(v);
+    $('topBack').hidden = !sub;
+    document.querySelector('.topbar').classList.toggle('sub', sub);
+    if (v === 'settings') $('topSettings').setAttribute('aria-current', 'page'); else $('topSettings').removeAttribute('aria-current');
     $('moreSheet').hidden = true;
     document.title = v === 'home' ? 'Second Look chess review' : `${TITLES[v]} · Second Look`;
   }
   function route(v) {
+    navCount++;
     if (v === 'live' && !onl.line) { setRoute('online', true); v = 'online'; resumeLive = true; }
     if (WORKSPACE.has(v) || v === 'library') {
       if (v === 'practice' && mode !== 'practice') { prac.list = null; prac.line = null; }
@@ -1020,7 +1031,10 @@ import { renderLobby } from './app/views/online.js';
     const c = $('shell').classList.toggle('collapsed');
     try { localStorage.setItem(NAVKEY, c ? '1' : '0'); } catch {}
   };
-  $('moreBtn').onclick = () => { $('moreSheet').hidden = false; };
+  $('moreBtn').onclick = () => { $('moreSheet').hidden = !$('moreSheet').hidden; };
+  $('topBack').onclick = goBackInApp;
+  // The gear opens Settings; on Settings it closes it again.
+  $('topSettings').addEventListener('click', e => { if (curView === 'settings') { e.preventDefault(); goBackInApp(); } });
   $('moreSheet').addEventListener('click', e => { if (e.target === $('moreSheet')) $('moreSheet').hidden = true; });
 
   function renderHome() {
@@ -1036,6 +1050,7 @@ import { renderLobby } from './app/views/online.js';
     const o = e.target.closest('[data-open]'); if (o) openFromLibrary(o.dataset.open);
   });
   function renderStats() { $('statsBody').innerHTML = renderStatsView(listGames(), S); }
+  $('statsBody').addEventListener('click', e => { if (e.target.closest('[data-act=import]')) openSheet('import'); });
   function renderOnline() {
     if (!net) startNet();
     if (net.state === 'idle') net.connect();
@@ -1171,7 +1186,7 @@ import { renderLobby } from './app/views/online.js';
   function openSheet(tab = 'paste') {
     stopPlay();
     $('sheet').hidden = false; $('progView').hidden = true; $('err').hidden = true; $('srcTabs').hidden = false;
-    $('closeSheet').hidden = !R;
+    $('closeSheet').hidden = false;
     setSrcTab(tab);
   }
   function closeSheet() { $('sheet').hidden = true; }
@@ -2021,7 +2036,7 @@ import { renderLobby } from './app/views/online.js';
   $('tabKeep').onclick = () => setTab('keep');
   $('newBtn').onclick = openSheet;
   $('closeSheet').onclick = closeSheet;
-  $('sheet').onclick = e => { if (e.target === $('sheet') && R && $('progView').hidden) closeSheet(); };
+  $('sheet').onclick = e => { if (e.target === $('sheet') && $('progView').hidden) closeSheet(); };
   $('newBtn2').onclick = () => openSheet();
   if (canUpdate()) {
     $('aboutApp').hidden = false;
@@ -2068,7 +2083,7 @@ import { renderLobby } from './app/views/online.js';
   $('edDone').onclick = finishEditing;
   addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (!$('sheet').hidden && R) return closeSheet();
+      if (closeTopOverlay()) return;
       if (sel) { sel = null; return renderBoard(null); }
     }
     if (!$('sheet').hidden || $('ws').hidden || /input|textarea|select/i.test(e.target.tagName)) return;
@@ -2085,6 +2100,25 @@ import { renderLobby } from './app/views/online.js';
   $('legend').innerHTML = [...CLASS_ORDER].reverse().map(c => `<span>${badge(c)}${CLASSES[c].name}</span>`).join('');
   if (bridge && bridge.share) $('shareBtn').hidden = false;
   if (inApp) $('fileRow').hidden = true;
+
+  // Close whatever is on top: an update sheet, a promotion choice, the import sheet, the More menu.
+  function closeTopOverlay() {
+    const upd = document.getElementById('updSheet');
+    if (upd && !upd.hidden) { upd.hidden = true; return true; }
+    if (!$('promo').hidden) { $('promo').click(); return true; }
+    if (!$('sheet').hidden) { if ($('progView').hidden) closeSheet(); else $('stopBtn').click(); return true; }
+    if (!$('moreSheet').hidden) { $('moreSheet').hidden = true; return true; }
+    if (editing) { $('edCancel').click(); return true; }
+    if (preview) { go(cur); return true; }
+    return false;
+  }
+  // Android's back button: close what is open, leave a page opened from More or the gear,
+  // and otherwise let the app go back a page.
+  window.secondLookBack = () => {
+    if (closeTopOverlay()) return true;
+    if (SUB_VIEWS.has(curView)) { goBackInApp(); return true; }
+    return false;
+  };
 
   // A game shared to the Android app arrives here.
   window.secondLookReceive = async text => {

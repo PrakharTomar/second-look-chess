@@ -1,12 +1,12 @@
 /* Buttons */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--sp2);min-height:40px;padding:0 var(--sp4);border-radius:var(--r2);border:1px solid var(--border);background:var(--s2);color:var(--t1);font-weight:500;white-space:nowrap;transition:background var(--t-fast),border-color var(--t-fast),transform var(--t-fast)}
-.btn:hover{background:var(--s3)}
+@media (hover:hover){.btn:hover{background:var(--s3)}}
 .btn:active{transform:translateY(1px)}
 .btn:disabled{opacity:.4;pointer-events:none}
 .btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent);font-weight:600}
-.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+@media (hover:hover){.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}}
 .btn.ghost{background:none;border-color:transparent;color:var(--t2)}
-.btn.ghost:hover{background:var(--s2);color:var(--t1)}
+@media (hover:hover){.btn.ghost:hover{background:var(--s2);color:var(--t1)}}
 .btn.icon{width:40px;padding:0}
 .btn svg{width:18px;height:18px;flex:none}
 .btn.sm{min-height:32px;padding:0 var(--sp3);font-size:var(--fs-13)}
@@ -56,7 +56,7 @@ textarea{width:100%;min-height:140px;border-radius:var(--r2);border:1px solid va
 .file{font-size:var(--fs-13);color:var(--t2);max-width:100%}
 .chips{display:flex;gap:var(--sp2);flex-wrap:wrap}
 .chips button{border:1px solid var(--border);background:var(--s2);border-radius:var(--r2);padding:0 var(--sp3);font-size:var(--fs-13);font-weight:500;min-height:32px}
-.chips button:hover{background:var(--s3)}
+@media (hover:hover){.chips button:hover{background:var(--s3)}}
 
 /* Sheet: bottom sheet on phones, dialog on larger screens */
 .sheet{position:fixed;inset:0;z-index:50;display:grid;align-items:end;justify-items:center;background:rgba(4,6,10,.6);animation:fade var(--t-mid) ease}
@@ -71,7 +71,7 @@ textarea{width:100%;min-height:140px;border-radius:var(--r2);border:1px solid va
 /* Lists */
 .glist,.ilist{display:grid}
 .grow,.irow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:var(--sp3);align-items:center;min-height:56px;padding:var(--sp2) var(--sp2) var(--sp2) var(--sp3);border-bottom:1px solid var(--border);background:none;width:100%;text-align:start;border-radius:0;border-left:0;border-right:0;border-top:0;transition:background var(--t-fast)}
-.grow:hover,.irow:hover{background:var(--s2)}
+@media (hover:hover){.grow:hover,.irow:hover{background:var(--s2)}}
 .irow{grid-template-columns:auto minmax(0,1fr) auto}
 .grow button.open{border:0;background:none;text-align:start;display:grid;gap:1px;min-height:44px;padding:0}
 .t{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -79,7 +79,7 @@ textarea{width:100%;min-height:140px;border-radius:var(--r2);border:1px solid va
 .grow .a{font:600 var(--fs-16) var(--font-d);font-variant-numeric:tabular-nums;text-align:end}
 .grow .a small{display:block;font:400 11px var(--font);color:var(--t3)}
 .grow .x{width:32px;height:32px;border-radius:var(--r2);border:0;background:none;color:var(--t3);display:grid;place-items:center}
-.grow .x:hover{background:var(--s3);color:var(--t1)}
+@media (hover:hover){.grow .x:hover{background:var(--s3);color:var(--t1)}}
 .ilist{margin-top:var(--sp3);max-height:46svh;overflow:auto;border-top:1px solid var(--border)}
 .res{width:28px;height:28px;border-radius:var(--r1);display:grid;place-items:center;font:600 var(--fs-12) var(--font);color:#fff}
 .res.win{background:var(--ok)}.res.loss{background:var(--danger)}.res.draw{background:var(--forced)}.res.none{background:var(--s3);color:var(--t2)}
@@ -118,7 +118,7 @@ textarea{width:100%;min-height:140px;border-radius:var(--r2);border:1px solid va
 .upd .progress{display:block;margin-top:6px}
 .upd .btn.sm{flex:none}
 .upd .x{flex:none;border:0;background:none;color:var(--t3);font-size:20px;width:32px;height:32px;border-radius:var(--r2)}
-.upd .x:hover{background:var(--s3)}
+@media (hover:hover){.upd .x:hover{background:var(--s3)}}
 
 /* Settings pickers */
 .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:var(--sp2)}
@@ -141,3 +141,9 @@ textarea{width:100%;min-height:140px;border-radius:var(--r2);border:1px solid va
 #updSheet .x{border:0;background:none;color:var(--t3);font-size:22px;width:36px;height:36px;border-radius:var(--r2)}
 #updSheet .acts{display:flex;gap:var(--sp2);justify-content:flex-end}
 .upd .tx.link{border:0;background:none;text-align:start;color:inherit;padding:0;cursor:pointer}.upd .tx.link small{color:var(--accent)}.upd .tx b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Touch: a short press feedback instead of a hover that sticks */
+@media (hover:none){.btn:active,.dact:active,.drow:active,.dq:active,.lrow:active,.morepane a:active,.controls button:active,.otc:active{filter:brightness(1.25)}}
+.empty p a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+/* The .pgn file picker as one of our buttons */
+input[type=file]{font:inherit;color:var(--t2);max-width:100%}
+input[type=file]::file-selector-button{font:500 var(--fs-14) var(--font);color:var(--t1);background:var(--s2);border:1px solid var(--border);border-radius:var(--r2);padding:8px 14px;margin-inline-end:10px;cursor:pointer}

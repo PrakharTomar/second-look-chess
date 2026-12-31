@@ -90,7 +90,18 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+        if (web == null) { super.onBackPressed(); return; }
+        // Let the page close an open sheet or menu first; otherwise go back a page, then leave the app.
+        try {
+            java.lang.reflect.Method ev = WebView.class.getMethod("evaluateJavascript", String.class, android.webkit.ValueCallback.class);
+            ev.invoke(web, "(window.secondLookBack&&window.secondLookBack())?'1':'0'", new android.webkit.ValueCallback<String>() {
+                public void onReceiveValue(String v) { if (v == null || !v.contains("1")) fallbackBack(); }
+            });
+        } catch (Throwable t) { fallbackBack(); }
+    }
+
+    void fallbackBack() {
+        if (web != null && web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
     // A PGN shared from another app as text, or opened as a file.

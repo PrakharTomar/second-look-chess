@@ -52,14 +52,14 @@
 .promo{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(4,6,10,.5)}
 .promo div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp2);background:var(--s1);padding:var(--sp2);border-radius:var(--r3);border:1px solid var(--border);width:min(80%,320px)}
 .promo button{aspect-ratio:1;border:0;border-radius:var(--r2);background:var(--s2);background-size:80% 80%;background-position:center;background-repeat:no-repeat}
-.promo button:hover{background-color:var(--s3)}
+@media (hover:hover){.promo button:hover{background-color:var(--s3)}}
 .shake{animation:shake .36s var(--ease)}
 @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 
 /* Compact control bar */
 .controls{display:flex;align-items:center;gap:2px;padding-inline-start:calc(var(--evalw) + var(--sp2))}
 .controls button{flex:1;height:40px;border:0;border-radius:var(--r2);background:none;color:var(--t2);display:grid;place-items:center;transition:background var(--t-fast),color var(--t-fast)}
-.controls button:hover{background:var(--s2);color:var(--t1)}
+@media (hover:hover){.controls button:hover{background:var(--s2);color:var(--t1)}}
 .controls button:active{background:var(--s3)}
 .controls button:disabled{opacity:.3;pointer-events:none}
 .controls svg{width:20px;height:20px}
@@ -110,7 +110,7 @@
 .track .now{background:color-mix(in srgb,var(--t1) 82%,transparent)}
 .line{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center}
 .line button{border:0;background:none;border-radius:var(--r1);padding:2px 6px;font-weight:500;min-height:28px;display:inline-flex;align-items:center;gap:4px;transition:background var(--t-fast)}
-.line button:hover{background:var(--s2)}
+@media (hover:hover){.line button:hover{background:var(--s2)}}
 .line button.on{background:var(--accent-soft);color:var(--accent)}
 .line .badge{width:16px;height:16px}
 .line .num{color:var(--t3);font-size:var(--fs-13)}
@@ -120,7 +120,7 @@
 /* Engine lines: compact rows */
 .elines{display:grid}
 .eline{display:flex;align-items:baseline;gap:var(--sp2);padding:6px var(--sp2);border-radius:var(--r1);background:none;border:0;text-align:start;width:100%;min-height:32px;transition:background var(--t-fast)}
-.eline:hover{background:var(--s2)}
+@media (hover:hover){.eline:hover{background:var(--s2)}}
 .eline b{flex:none;min-width:48px;text-align:center;font:600 var(--fs-13) var(--font);padding:1px 4px;border-radius:var(--r1);font-variant-numeric:tabular-nums}
 .eline b.w{background:#f1efe9;color:#15181d}.eline b.k{background:#15181d;color:#f1efe9;box-shadow:inset 0 0 0 1px var(--border)}
 .eline span{font-size:var(--fs-13);color:var(--t2);line-height:1.5;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -133,9 +133,9 @@
 @media(min-width:900px){#tabsCard{flex:1;display:flex;flex-direction:column;min-height:240px}#tabsCard .moves{flex:1;overflow:auto;min-height:0}}
 .moves .n{color:var(--t3);font-size:var(--fs-13);padding:6px var(--sp2);text-align:end;font-variant-numeric:tabular-nums;background:var(--bg)}
 .moves button{border:0;background:none;text-align:start;padding:4px var(--sp2);display:flex;align-items:center;gap:6px;font-weight:500;min-height:32px;border-radius:var(--r1);transition:background var(--t-fast)}
-.moves button:hover{background:var(--s2)}
+@media (hover:hover){.moves button:hover{background:var(--s2)}}
 .moves button.cur{background:var(--accent-soft);box-shadow:inset 2px 0 0 var(--accent)}
-.moves .badge{width:16px;height:16px}
+.moves .badge{width:18px;height:18px}
 .counts{width:100%;border-collapse:collapse;font-size:var(--fs-13)}
 .counts td,.counts th{padding:6px 4px;border-bottom:1px solid var(--border);text-align:center;font-variant-numeric:tabular-nums}
 .counts th{font-size:var(--fs-12);color:var(--t3);font-weight:500}
@@ -182,7 +182,7 @@
 .eline.top .ev{box-shadow:0 0 0 2px var(--accent)}
 .eline .pv{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 2px;font-size:var(--fs-13);line-height:1.6;max-height:3.3em;overflow:hidden}
 .eline .pv button{border:0;background:none;color:var(--t2);padding:0 3px;border-radius:3px;font:inherit}
-.eline .pv button:hover{background:var(--s3);color:var(--t1)}
+@media (hover:hover){.eline .pv button:hover{background:var(--s3);color:var(--t1)}}
 .eline .pv .m1{color:var(--t1);font-weight:600}
 .eline .mn{color:var(--t3);font-size:var(--fs-12);margin-inline-start:3px}
 
@@ -219,8 +219,10 @@
 .line button.cw,.line button.cb,.eline .pv button.cw,.eline .pv button.cb{min-height:24px;padding:1px 7px;border-radius:6px;font-weight:500;font-size:var(--fs-13);line-height:1.5;transition:filter var(--t-fast),box-shadow var(--t-fast)}
 .line button.cw,.eline .pv button.cw{background:#ecebe6;color:#151517;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
 .line button.cb,.eline .pv button.cb{background:#1b1b1f;color:#ecebe6;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
-.line button.cw:hover,.line button.cb:hover,.eline .pv button.cw:hover,.eline .pv button.cb:hover{filter:brightness(1.08)}
+@media (hover:hover){.line button.cw:hover,.line button.cb:hover,.eline .pv button.cw:hover,.eline .pv button.cb:hover{filter:brightness(1.08)}}
 .line button.m1,.eline .pv button.m1{font-weight:650}
 .line button.on{box-shadow:0 0 0 2px var(--accent)}
 .eline .pv{gap:3px;align-items:center;max-height:52px;line-height:1}
 .eline .pv .mn{margin-inline-start:2px}
+/* Touch screens: bigger targets for move chips and the move list */
+@media (pointer:coarse){.eline .pv button,.line button{min-height:32px;padding-inline:9px}.eline .pv{max-height:72px}.moves button{min-height:36px}.grow .x,.lrow .x{min-width:40px;min-height:40px;opacity:1}}

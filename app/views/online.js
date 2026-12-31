@@ -5,20 +5,24 @@ export const TCS = [
   ['1+0', 'Bullet'], ['3+0', 'Blitz'], ['3+2', 'Blitz'], ['5+0', 'Blitz'],
   ['10+0', 'Rapid'], ['10+5', 'Rapid'], ['15+10', 'Rapid'], ['30+0', 'Classical'],
 ];
+// [tone, short label for the status pill, longer line for the waiting panel]
 const STATE = {
-  idle: ['', 'Not connected'], waking: ['wait', 'Waking the game server. The first visit can take up to a minute.'],
-  connecting: ['wait', 'Connecting'], online: ['ok', 'Connected'], reconnecting: ['wait', 'Reconnecting'],
-  offline: ['bad', 'The game server can\u2019t be reached right now. I\u2019ll keep trying.'],
+  idle: ['', 'Not connected', 'Connecting to the game server.'],
+  waking: ['wait', 'Waking up', 'Waking the game server. The first visit of the day can take up to a minute.'],
+  connecting: ['wait', 'Connecting', 'Connecting to the game server.'],
+  online: ['ok', 'Online', ''],
+  reconnecting: ['wait', 'Reconnecting', 'The connection dropped. Reconnecting.'],
+  offline: ['bad', 'Offline', 'The game server can\u2019t be reached. Check your internet connection; the app keeps trying.'],
 };
 
 export function renderLobby(o) {
-  const [tone, label] = STATE[o.state] || STATE.idle;
+  const [tone, label, long] = STATE[o.state] || STATE.idle;
   const me = o.me;
   const head = `<div class="vhead"><div><h1>Play Online</h1><p>Real games against people, with clocks. No engine help until the game ends.</p></div>
     <span class="conn ${tone}" role="status"><i></i>${esc(o.state === 'online' ? `${label}${o.lobby ? ` · ${o.lobby.online} online` : ''}` : label)}</span></div>`;
   if (o.state !== 'online' || !me) {
-    return head + `<div class="opanel owait"><span class="spin" aria-hidden="true"></span><p>${esc(label)}</p>
-      ${o.state === 'offline' ? '<button class="btn" type="button" data-o="retry">Try now</button>' : ''}</div>`;
+    return head + `<div class="opanel owait">${o.state === 'offline' ? '' : '<span class="spin" aria-hidden="true"></span>'}<p>${esc(long)}</p>
+      ${o.state === 'offline' ? '<button class="btn" type="button" data-o="retry">Try again</button>' : ''}</div>`;
   }
   const back = o.game && o.game.status === 'playing' ? `<div class="obanner"><span>Your game against ${esc(o.game.opp)} is still on.</span><button class="btn primary sm" type="button" data-o="resume">Return to the game</button></div>` : '';
   const seeking = o.seeking;

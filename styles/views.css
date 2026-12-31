@@ -6,7 +6,7 @@
 /* "More" sheet on phones */
 .morepane{display:grid;gap:2px;padding-top:var(--sp3)!important}
 .morepane a{display:flex;align-items:center;gap:var(--sp3);min-height:52px;padding:0 var(--sp3);border-radius:var(--r2);font-weight:500;font-size:var(--fs-16)}
-.morepane a:hover{background:var(--s2)}
+@media (hover:hover){.morepane a:hover{background:var(--s2)}}
 .morepane svg{width:22px;height:22px;color:var(--t2)}
 .morepane .soon,.nav .soon{margin-inline-start:auto;font-size:11px;color:var(--t3);border:1px solid var(--border);border-radius:var(--r1);padding:0 5px;line-height:18px}
 
@@ -51,18 +51,18 @@
 .dhead p{color:var(--t2);margin:var(--sp1) 0 0}
 .dimport{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp3)}
 .dact{display:flex;align-items:center;gap:var(--sp3);text-align:start;min-height:72px;padding:var(--sp3) var(--sp4);border-radius:var(--r3);border:1px solid var(--border);background:var(--s1);transition:background var(--t-fast),border-color var(--t-fast)}
-.dact:hover{background:var(--s2)}
+@media (hover:hover){.dact:hover{background:var(--s2)}}
 .dact svg{width:22px;height:22px;flex:none;color:var(--t2)}
 .dact b{display:block;font-weight:600}
 .dact small{display:block;color:var(--t3);font-size:var(--fs-13);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dact.primary{background:var(--accent);border-color:transparent;color:var(--on-accent)}
 .dact.primary svg,.dact.primary small{color:inherit;opacity:.85}
-.dact.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}
+@media (hover:hover){.dact.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#fff)}}
 .dgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:var(--sp3)}
 .dpanel{background:var(--s1);border:1px solid var(--border);border-radius:var(--r3);padding:var(--sp4)}
 .dlist{display:grid;margin:0 calc(-1 * var(--sp2))}
 .drow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp3);align-items:center;min-height:52px;padding:0 var(--sp2);border:0;border-radius:var(--r2);background:none;text-align:start;width:100%}
-.drow:hover{background:var(--s2)}
+@media (hover:hover){.drow:hover{background:var(--s2)}}
 .dmain{display:grid}
 .drow .s{font-size:var(--fs-12);color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dacc{font:600 var(--fs-16) var(--font-d)}
@@ -79,7 +79,7 @@
 .dwdlt{display:flex;justify-content:space-between;font-size:var(--fs-12);color:var(--t3);margin:6px 0 0}
 .dquick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp3)}
 .dq{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--sp3);align-items:center;padding:var(--sp3) var(--sp4);border-radius:var(--r3);border:1px solid var(--border);transition:background var(--t-fast)}
-.dq:hover{background:var(--s1)}
+@media (hover:hover){.dq:hover{background:var(--s1)}}
 .dq svg{width:20px;height:20px;color:var(--t2)}
 .dq svg:last-child{width:16px;height:16px;color:var(--t3)}
 .dq b{display:block;font-weight:600}
@@ -107,14 +107,14 @@
 .lhead{font-size:var(--fs-12);color:var(--t3);padding:0 var(--sp2) var(--sp2);border-bottom:1px solid var(--border)}
 .lhead .r,.la{text-align:end}
 .lrow{min-height:56px;padding:0 var(--sp2);border-bottom:1px solid var(--border);transition:background var(--t-fast)}
-.lrow:hover{background:var(--s1)}
+@media (hover:hover){.lrow:hover{background:var(--s1)}}
 .lrow .open{border:0;background:none;text-align:start;display:grid;gap:1px;padding:var(--sp2) 0;min-height:44px}
 .lrow .s{font-size:var(--fs-12);color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lop,.ldt{font-size:var(--fs-13);color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .la{font:600 var(--fs-16) var(--font-d)}
 .lrow .x{width:32px;height:32px;border-radius:var(--r2);border:0;background:none;color:var(--t3);display:grid;place-items:center;opacity:.6}
-.lrow:hover .x{opacity:1}
-.lrow .x:hover{background:var(--s3);color:var(--t1)}
+@media (hover:hover){.lrow:hover .x{opacity:1}}
+@media (hover:hover){.lrow .x:hover{background:var(--s3);color:var(--t1)}}
 .lnone,.lcount{padding:var(--sp4) var(--sp2)}
 @media(max-width:899px){.lhead{display:none}.lrow{grid-template-columns:28px minmax(0,1fr) auto 32px}.lop,.ldt{display:none}.ltools #libQ{max-width:none;flex-basis:100%}.ltools{gap:6px}.fseg{overflow-x:auto;max-width:100%}}
 
@@ -171,7 +171,7 @@
 .otc{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:88px;border:1px solid var(--border);border-radius:var(--r3);background:var(--s2);color:var(--t1);transition:background var(--t-fast),border-color var(--t-fast)}
 .otc b{font:600 var(--fs-24)/1 var(--font-d)}
 .otc small{font-size:var(--fs-12);color:var(--t3);display:inline-flex;align-items:center;gap:6px}
-.otc:hover{border-color:var(--t3)}
+@media (hover:hover){.otc:hover{border-color:var(--t3)}}
 .otc.on{background:var(--t1);color:var(--bg);border-color:var(--t1)}
 .otc.on small{color:var(--bg)}.otc.on .spin{border-color:rgba(127,127,127,.35);border-top-color:var(--bg)}
 .otc .waiting{position:absolute;top:6px;right:6px;font-style:normal;font-size:10px;color:var(--ok);font-weight:600}

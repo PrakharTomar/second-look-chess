@@ -11,9 +11,9 @@
   --t1:#f2f2f4;--t2:#a6a6ae;--t3:#6c6c75;--accent:#2ec4b6;--on-accent:#ffffff;
   --accent-soft:color-mix(in srgb,var(--accent) 15%,transparent);
   --danger:#e5484d;--ok:#3fb68b;
-  /* move labels: one red-to-blue scale, flat */
-  --blunder:#e5484d;--miss:#e0567f;--mistake:#ef7b3e;--inaccuracy:#e9b43a;--book:#a8916f;--forced:#8b93a3;
-  --good:#6db67a;--excellent:#2fb39a;--best:#2aa3d6;--great:#4a7cf0;--brilliant:#22c3e6;
+  /* move labels: red (blunder) to teal (brilliant), violet for great */
+  --blunder:#e5484d;--miss:#ec5f3b;--mistake:#f08a2c;--inaccuracy:#e8b52a;--book:#a08a6c;--forced:#7d8597;
+  --good:#7fbf55;--excellent:#4cbf6b;--best:#22b394;--great:#8c6cf2;--brilliant:#14c9c3;
   /* board */
   --sq-l:#e8e3d8;--sq-d:#8a93a8;
   /* type */

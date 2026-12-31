@@ -17,7 +17,7 @@ function seg(name, opts, value) {
 export function libraryShell(games) {
   if (!games.length) {
     return `<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17.2 5.2l2.8.7-3.6 14.3-2.8-.7"/></svg>
-      <p class="muted">Every game you review is saved here, with your accuracy over time. Add your Chess.com or Lichess username in Settings so the app knows which side is you.</p>
+      <p class="muted">No games yet. Import your recent games or review one, and it lands here. Add your Chess.com or Lichess username in <a href="#/settings">Settings</a> so the app knows which side is you.</p>
       <div class="row"><button class="btn primary" type="button" id="libImport2">Import my games</button><button class="btn" type="button" id="libNew">Review a game</button></div></div>`;
   }
   const speeds = SPEEDS.filter(s => games.some(g => g.speed === s));
