@@ -1,8 +1,8 @@
 // Second Look: hash routes, so a reload and the Android back button land where you were.
 // License: GPL-3.0-or-later.
-export const VIEWS = ['home', 'review', 'analysis', 'play', 'online', 'live', 'practice', 'library', 'stats', 'settings'];
+export const VIEWS = ['home', 'review', 'analysis', 'play', 'online', 'live', 'practice', 'library', 'stats', 'settings', 'profile'];
 export const WORKSPACE = new Set(['review', 'analysis', 'play', 'practice', 'live']);
-export const TITLES = { home: 'Second Look', review: 'Game Review', analysis: 'Analysis Board', play: 'Play Computer', online: 'Play Online', live: 'Play Online', practice: 'Puzzles', library: 'Game Library', stats: 'Statistics', settings: 'Settings' };
+export const TITLES = { home: 'Second Look', review: 'Game Review', analysis: 'Analysis Board', play: 'Play Computer', online: 'Play Online', live: 'Play Online', practice: 'Puzzles', library: 'Game Library', stats: 'Statistics', settings: 'Settings', profile: 'Profile' };
 
 export function parse(hash) {
   const v = String(hash || '').replace(/^#\/?/, '').split(/[/?]/)[0];

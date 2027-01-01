@@ -6,7 +6,7 @@ import { runReview } from './pipeline.js';
 import { PIECE_SETS, pieceUrl } from './pieces.js';
 import { icon } from './icons.js';
 import { UI_THEMES, BOARDS, loadSettings, saveSettings, applySettings } from './settings.js';
-import { playMove } from './sound.js';
+import { playMove, buzz } from './sound.js';
 import { explain, estimateRating } from './coach.js';
 import { listGames, getGame, saveGame, removeGame, restoreGame, gameId, trimEvals } from './library.js';
 import { canImport, fetchGames } from './importer.js';
@@ -18,6 +18,9 @@ import { renderStatsView } from './app/views/stats.js';
 import { MODES, ACCENTS } from './settings.js';
 import { createOnline, loadIdentity, transferCode, useTransferCode, DEFAULT_SERVER, WEB_URL } from './app/online.js';
 import { renderLobby } from './app/views/online.js';
+import { renderProfile } from './app/views/profile.js';
+import { avatar } from './app/ui.js';
+import { story, phaseAccuracy, moveNo } from './app/story.js';
 
 {
   const $ = id => document.getElementById(id);
@@ -226,10 +229,10 @@ import { renderLobby } from './app/views/online.js';
   }
   function arrowSvg(st) {
     if (!S.arrow || st.kind === 'edit' || hidingEngine()) return '';
-    let uci = st.storedArrow || null, color = '#22a9dc';
+    let uci = st.storedArrow || null, color = '#2b8f84';
     if (st.kind === 'line' || st.kind === 'preview' || (st.kind === 'game' && !uci && S.live)) {
       const c = evalCache.get(st.fen);
-      if (c && c.best && c.depth >= 10) { uci = c.best; color = '#7ff3ff'; }
+      if (c && c.best && c.depth >= 10) { uci = c.best; color = '#2b8f84'; }
     }
     const list = [];
     if (uci) list.push([uci, color, 'ah']);
@@ -257,7 +260,8 @@ import { renderLobby } from './app/views/online.js';
       else if (c) s = c.score;
       else if (st.stored) s = st.stored.score;
     }
-    $('evalbar').classList.toggle('off', mode === 'live' && onl.status === 'playing');
+    $('evalbar').classList.toggle('off', hidingEngine());
+    $('ws').classList.toggle('noeval', hidingEngine());
     const lab = $('evallab');
     if (!s) { $('evalfill').style.height = '50%'; lab.textContent = ''; return; }
     const w = winFromScore(s);
@@ -374,10 +378,9 @@ import { renderLobby } from './app/views/online.js';
     l.moves.push(m);
     l.idx++;
   }
-  function sound(m) {
-    if (!S.sound || !m) return;
-    playMove(m.san.includes('+') || m.san.includes('#') ? 'check' : m.captured ? 'capture' : 'move');
-  }
+  // One place for feedback: the sound and the small vibration that go with an event.
+  function cue(kind, touch = true) { if (S.sound) playMove(kind); if (S.haptics && touch) buzz(kind); }
+  function sound(m) { if (m) cue(m.san.includes('+') || m.san.includes('#') ? 'check' : m.captured ? 'capture' : 'move'); }
 
   // pointer input: tap-to-move, drag-and-drop, swipe to step, and the position editor
   let ptr = null;
@@ -417,7 +420,7 @@ import { renderLobby } from './app/views/online.js';
   });
   $('board').addEventListener('pointerdown', e => {
     if (e.button === 2) return;
-    if (!$('promo').hidden) return;
+    if (!$('promo').hidden || !$('endCard').hidden) return;
     const sq = squareAt(e);
     if (!sq) return;
     { const a = annFor(currentFen()); if (a.size) { a.clear(); drawAnnotations(); } }
@@ -635,7 +638,7 @@ import { renderLobby } from './app/views/online.js';
       const acc = mode === 'review' && R && R.accuracy[c] != null ? R.accuracy[c].toFixed(1) : '';
       const clk = mode === 'live' && onl.line ? `<span class="clk num" data-c="${c}"></span>` : '';
       const off = mode === 'live' && onl.line && onl.status === 'playing' && c !== onl.you && !onl.oppOnline ? '<span class="offl">offline</span>' : '';
-      return `<span class="av"><i class="pc ${c}K" style="position:static;width:26px;height:26px"></i></span><span class="nm">${esc(nameOf(h, c))}</span>${elo && elo !== '?' ? `<span class="elo">${esc(elo)}</span>` : ''}${off}${acc ? `<span class="acc" title="Accuracy">${acc}</span>` : ''}${clk}`;
+      return `${avatar(nameOf(h, c), c)}<span class="nm">${esc(nameOf(h, c))}</span>${elo && elo !== '?' ? `<span class="elo">${esc(elo)}</span>` : ''}${off}${acc ? `<span class="acc" title="Accuracy">${acc}</span>` : ''}${clk}`;
     };
     $('pTop').innerHTML = row(flipped ? 'w' : 'b');
     $('pBot').innerHTML = row(flipped ? 'b' : 'w');
@@ -712,7 +715,7 @@ import { renderLobby } from './app/views/online.js';
     }
     if (cur === 0) {
       box.style.setProperty('--tone', 'var(--accent)');
-      box.innerHTML = `<div class="in"><div class="head"><h3>Start of the game</h3></div><p>${R.opening ? esc(R.opening) + '. ' : ''}Step through with the arrows, swipe the board, tap any move, or jump straight to the key moments.</p>${keyNav()}${tryHint}</div>`;
+      box.innerHTML = storyHtml();
       return;
     }
     const m = R.moves[cur - 1];
@@ -740,6 +743,25 @@ import { renderLobby } from './app/views/online.js';
     }
     if (TIP[m.cls]) h += `<section class="cs"><h4>Tip</h4><p>${TIP[m.cls]}</p></section>`;
     box.innerHTML = h + `<div class="cacts">${keyNav()}<button class="btn sm ghost" type="button" id="toAna">Open in Analysis Board</button></div></div>`;
+  }
+  // What the review opens with: how the game turned, the moments worth seeing, and each phase.
+  function storyHtml() {
+    const side = current && current.side, s = story(R, side);
+    const who = m => side ? (m.color === side ? 'you' : 'your opponent') : m.color === 'w' ? 'White' : 'Black';
+    const Who = m => { const w = who(m); return w[0].toUpperCase() + w.slice(1); };
+    const pct = x => Math.round(x) + '%';
+    const t = s.turn && s.turn.m;
+    const head = t ? `The game turned on move ${t.fenBefore.split(' ')[5]}` : R.moves.length < 10 ? 'A short game' : 'No single move decided this game';
+    const sub = t ? `${Who(t)} played ${t.san}, and ${side && t.color === side ? 'your' : side ? 'their' : 'the'} winning chance fell from ${pct(t.winBefore)} to ${pct(t.winAfter)}.` : 'The balance shifted a little at a time.';
+    const row = (x, title) => x ? `<button type="button" data-goto="${x.ply}">${badge(x.m.cls)}<span><b>${esc(moveNo(x.m))} ${esc(x.m.san)}</b><small>${title}</small></span></button>` : '';
+    const moments = row(s.turn, 'The turning point') + row(s.best, `${side ? 'Your' : 'The'} best moment`) + (s.worst && (!s.turn || s.worst.ply !== s.turn.ply) ? row(s.worst, `${side ? 'Your' : 'The'} costliest slip`) : '');
+    const c = side || 'w', names = { o: 'Opening', m: 'Middlegame', e: 'Endgame' };
+    const ph = ['o', 'm', 'e'].filter(k => s.phase[c][k] && s.phase[c][k].n >= 3).map(k => `<div><span>${names[k]}</span><i style="--w:${s.phase[c][k].a}%"></i><b class="num">${s.phase[c][k].a.toFixed(0)}</b></div>`).join('');
+    return `<div class="in story"><div><h3>${head}</h3><p>${esc(sub)}</p></div>
+      ${moments ? `<div class="smom">${moments}</div>` : ''}
+      <button class="btn primary" type="button" id="kNext">Walk through the key moments</button>
+      ${ph ? `<section class="cs"><h4>${side ? 'Your' : 'White\u2019s'} accuracy by phase</h4><div class="sph">${ph}</div></section>` : ''}
+      ${tryHint}</div>`;
   }
   const TIP = {
     blunder: 'Before each move, look at every check, capture and threat your opponent could reply with.',
@@ -807,11 +829,11 @@ import { renderLobby } from './app/views/online.js';
     let dots = '';
     R.moves.forEach((m, i) => {
       if (!KEY.has(m.cls)) return;
-      dots += `<circle cx="${x(i + 1).toFixed(1)}" cy="${y(R.wins[i + 1]).toFixed(1)}" r="5" fill="${tone(m.cls)}" stroke="#0d121c" stroke-width="2"/>`;
+      dots += `<circle cx="${x(i + 1).toFixed(1)}" cy="${y(R.wins[i + 1]).toFixed(1)}" r="5" fill="${tone(m.cls)}" stroke="#151517" stroke-width="2"/>`;
     });
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    svg.innerHTML = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd6e4"/></linearGradient></defs>
-      <rect width="${W}" height="${H}" fill="#1d212b"/><g class="area"><path d="${pth}L${W},${H} L0,${H} Z" fill="url(#ga)" opacity=".92"/><path d="${pth}" fill="none" stroke="#7ff3ff" stroke-width="1.5" opacity=".7"/></g>
+    svg.innerHTML = `<defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f4ee"/><stop offset="1" stop-color="#dcd8ce"/></linearGradient></defs>
+      <rect width="${W}" height="${H}" fill="#26262b"/><g class="area"><path d="${pth}L${W},${H} L0,${H} Z" fill="url(#ga)" opacity=".92"/><path d="${pth}" fill="none" stroke="#8b8b95" stroke-width="1"/></g>
       <line x1="0" x2="${W}" y1="${y(50)}" y2="${y(50)}" stroke="#8790a6" stroke-width="1" stroke-dasharray="3 4"/>${dots}`;
     moveCursor();
   }
@@ -947,7 +969,7 @@ import { renderLobby } from './app/views/online.js';
     if (m === mode && !editing) return;
     stopPlay(); preview = null; sel = null; editing = false;
     if (mode === 'analysis') anaLine = line || anaLine;
-    mode = m;
+    mode = m; $('endCard').hidden = true;
     line = m === 'analysis' ? anaLine : m === 'play' ? play.line : m === 'practice' ? prac.line : m === 'live' ? onl.line : null;
     if (m === 'practice') startPractice();
     if (m === 'play' && play.line) flipped = play.color === 'b';
@@ -961,7 +983,7 @@ import { renderLobby } from './app/views/online.js';
   // ---------- views and routes ----------
   let curView = null, routerReady = false, navCount = 0;
   // Pages reached from More or the gear, which get a back arrow in the phone's top bar.
-  const SUB_VIEWS = new Set(['settings', 'library', 'stats', 'online', 'practice']);
+  const SUB_VIEWS = new Set(['settings', 'library', 'stats', 'analysis', 'play']);
   function goBackInApp() {
     if (navCount > 1) history.back();
     else { setRoute('home'); route('home'); }
@@ -971,7 +993,7 @@ import { renderLobby } from './app/views/online.js';
     const key = WORKSPACE.has(v) ? 'workspace' : v;
     document.querySelectorAll('[data-v]').forEach(sec => { sec.hidden = sec.dataset.v !== key; });
     document.querySelectorAll('[data-view]').forEach(a => {
-      const on = a.dataset.view === v || (a.dataset.view === 'online' && v === 'live') || (a.dataset.view === 'more' && ['practice', 'library', 'stats', 'online', 'live', 'settings'].includes(v));
+      const on = a.dataset.view === v || (a.dataset.view === 'online' && v === 'live') || (a.dataset.view === 'tplay' && ['online', 'live', 'play'].includes(v)) || (a.dataset.view === 'tme' && ['profile', 'library', 'stats', 'settings', 'analysis'].includes(v));
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $('topTitle').textContent = TITLES[v] || 'Second Look';
@@ -979,7 +1001,6 @@ import { renderLobby } from './app/views/online.js';
     $('topBack').hidden = !sub;
     document.querySelector('.topbar').classList.toggle('sub', sub);
     if (v === 'settings') $('topSettings').setAttribute('aria-current', 'page'); else $('topSettings').removeAttribute('aria-current');
-    $('moreSheet').hidden = true;
     document.title = v === 'home' ? 'Second Look chess review' : `${TITLES[v]} · Second Look`;
   }
   function route(v) {
@@ -995,6 +1016,7 @@ import { renderLobby } from './app/views/online.js';
     if (v === 'settings') renderSettings();
     if (v === 'home') renderHome();
     if (v === 'stats') renderStats();
+    if (v === 'profile') renderMe();
     if (v === 'online') renderOnline();
     showView(v);
     window.scrollTo({ top: 0 });
@@ -1031,24 +1053,37 @@ import { renderLobby } from './app/views/online.js';
     const c = $('shell').classList.toggle('collapsed');
     try { localStorage.setItem(NAVKEY, c ? '1' : '0'); } catch {}
   };
-  $('moreBtn').onclick = () => { $('moreSheet').hidden = !$('moreSheet').hidden; };
   $('topBack').onclick = goBackInApp;
   // The gear opens Settings; on Settings it closes it again.
   $('topSettings').addEventListener('click', e => { if (curView === 'settings') { e.preventDefault(); goBackInApp(); } });
-  $('moreSheet').addEventListener('click', e => { if (e.target === $('moreSheet')) $('moreSheet').hidden = true; });
 
+  function homePuzzle() {
+    const list = buildPractice(), p = list[0];
+    return p ? { kind: 'mine', fen: p.fen, color: p.color, title: prac.demo ? 'Try a puzzle' : 'Fix one of your mistakes', sub: `${p.color === 'w' ? 'White' : 'Black'} to move` } : null;
+  }
   function renderHome() {
-    $('homeBody').innerHTML = renderDashboard({ games: listGames(), settings: S, hasReview: !!R, current: R ? `${nameOf(R.headers, 'w')} vs ${nameOf(R.headers, 'b')}` : '' });
+    setHTML($('homeBody'), renderDashboard({ games: listGames(), settings: S, puzzle: homePuzzle() }));
   }
   $('homeBody').addEventListener('click', e => {
     const a = e.target.closest('[data-act]');
-    if (a) {
-      if (a.dataset.act === 'paste') return openSheet('paste');
-      $(a.dataset.act === 'import-li' ? 'siteLi' : 'siteCc').checked = true;
-      return openSheet('import');
-    }
+    if (a) return openSheet(a.dataset.act === 'paste' ? 'paste' : 'import');
     const o = e.target.closest('[data-open]'); if (o) openFromLibrary(o.dataset.open);
   });
+  $('homeBody').addEventListener('submit', e => {
+    e.preventDefault();
+    const u = $('hUser').value.trim(); if (!u) return $('hUser').focus();
+    $($('hLi').checked ? 'siteLi' : 'siteCc').checked = true;
+    openSheet('import'); $('iuser').value = u; doImport();
+  });
+  function renderMe() {
+    const games = listGames(), me = net && net.me, name = (me && me.name) || S.ccUser || S.liUser || loadIdentity().name || 'Guest';
+    setHTML($('profBody'), renderProfile({
+      name, sub: games.length ? `${games.length} ${games.length === 1 ? 'game' : 'games'} in your library` : 'No games yet',
+      ratings: me ? [['Online rating', me.rating, `${me.games} games`]] : [],
+      links: [['#/library', 'library', 'Game library', 'Every game you have reviewed'], ['#/stats', 'stats', 'Statistics', 'Results, accuracy and openings'],
+        ['#/analysis', 'analysis', 'Analysis board', 'Set up any position'], ['#/settings', 'gear', 'Settings', 'Look, board, sounds and accounts']],
+    }));
+  }
   function renderStats() { $('statsBody').innerHTML = renderStatsView(listGames(), S); }
   $('statsBody').addEventListener('click', e => { if (e.target.closest('[data-act=import]')) openSheet('import'); });
   function renderOnline() {
@@ -1296,7 +1331,7 @@ import { renderLobby } from './app/views/online.js';
     setHTML($('swPieces'), Object.entries(PIECE_SETS).map(([k, p]) => `<input type="radio" name="spc" id="pc_${k}" value="${k}"${S.pieces === k ? ' checked' : ''}><label for="pc_${k}"><span class="mini" style="grid-template-columns:1fr 1fr;background:var(--sq-l)"><i class="pv" style="width:28px;height:56px;background:${pieceUrl(k, 'w', 'N')} center/28px 28px no-repeat"></i><i class="pv" style="width:28px;height:56px;background:var(--sq-d) ${pieceUrl(k, 'b', 'N')} center/28px 28px no-repeat"></i></span>${p.name}</label>`).join(''));
     $('sCc').value = S.ccUser || ''; $('sLi').value = S.liUser || '';
     $('sSrv').value = S.server || ''; $('sSrv').placeholder = DEFAULT_SERVER;
-    $('sCoords').checked = S.coords; $('sLabels').checked = S.labels; $('sArrow').checked = S.arrow; $('sAnimate').checked = S.animate; $('sSound').checked = S.sound;
+    $('sCoords').checked = S.coords; $('sLabels').checked = S.labels; $('sArrow').checked = S.arrow; $('sAnimate').checked = S.animate; $('sSound').checked = S.sound; $('sHap').checked = S.haptics;
     const l = document.querySelector(`input[name=lines][value="${S.lines}"]`); if (l) l.checked = true;
     const d = document.querySelector(`input[name=ldepth][value="${S.liveDepth}"]`); if (d) d.checked = true;
   }
@@ -1325,6 +1360,7 @@ import { renderLobby } from './app/views/online.js';
     else if (t.id === 'sArrow') changeSetting('arrow', t.checked);
     else if (t.id === 'sAnimate') changeSetting('animate', t.checked);
     else if (t.id === 'sSound') changeSetting('sound', t.checked);
+    else if (t.id === 'sHap') changeSetting('haptics', t.checked);
     else if (t.id === 'sCc') changeSetting('ccUser', t.value.trim());
     else if (t.id === 'sLi') changeSetting('liUser', t.value.trim());
     else if (t.id === 'sSrv') { const v = t.value.trim(); if (v && !/^https?:\/\/[^\s]+$/i.test(v)) return toast('Enter a full address that starts with https://'); changeSetting('server', v.replace(/\/+$/, '')); if (net) { lob.history = null; lob.leaders = null; net.reset(); } }
@@ -1400,8 +1436,14 @@ import { renderLobby } from './app/views/online.js';
       accW: rev.accuracy.w, accB: rev.accuracy.b, side: src.side || null,
       speed: meta.speed || speedOf(h.TimeControl), cnt: compactCounts(rev.counts),
       src: { pgn: src.pgn, evals: trimEvals(src.evals), depth: src.depth, rechecked: src.rechecked },
-      puzzles: puzzlesFrom(rev),
+      puzzles: puzzlesFrom(rev), ...insightFields(rev, src.side),
     });
+  }
+  // What Home and the coach insights need, worked out once when a game is saved.
+  function insightFields(rev, side) {
+    const s = story(rev, side), k = s.turn || s.worst || s.best;
+    const best = c => Math.round(Math.max(0, ...rev.wins.map(w => c === 'w' ? w : 100 - w)));
+    return { key: k ? { fen: k.m.fenAfter, uci: k.m.uci } : { fen: rev.positions[rev.positions.length - 1], uci: '' }, ph: s.phase, top: { w: best('w'), b: best('b') } };
   }
   function outcomeOf(g) {
     if (g.result === '1/2-1/2') return 'draw';
@@ -1488,6 +1530,26 @@ import { renderLobby } from './app/views/online.js';
   // Replace a card's contents only when they changed, so repeated renders never flash.
   function setHTML(el, html) { if (el._html === html) return false; el._html = html; el.innerHTML = html; return true; }
 
+  // ---------- the end of a game ----------
+  function showEnd({ result, title, text, rating = '', actions }) {
+    cue(result === 'win' ? 'win' : result === 'loss' ? 'loss' : 'draw');
+    const c = $('endCard');
+    c.className = 'endc ' + result;
+    c.innerHTML = `<div><h2>${esc(title)}</h2><p>${esc(text)}</p>${rating}<div class="col">${actions.map(([id, l], i) => `<button class="btn${i ? '' : ' primary'}" type="button" data-end="${id}">${esc(l)}</button>`).join('')}</div></div>`;
+    setTimeout(() => { if ((mode === 'live' && onl.status === 'over') || (mode === 'play' && play.status === 'over')) c.hidden = false; }, still() ? 0 : 650);
+  }
+  $('endCard').addEventListener('pointerdown', e => e.stopPropagation());
+  $('endCard').addEventListener('click', e => {
+    const b = e.target.closest('[data-end]');
+    if (!b && e.target !== $('endCard')) return;
+    $('endCard').hidden = true;
+    if (b && b.dataset.end !== 'x') { const t = $(b.dataset.end); if (t) t.click(); }
+  });
+  function endPlay() {
+    const lv = LEVELS[play.level - 1];
+    showEnd({ result: play.result, title: play.result === 'win' ? 'You won' : play.result === 'loss' ? 'Stockfish won' : 'Draw', text: `By ${play.reason}, against ${lv.name}`, actions: [['pReview', 'Review the game'], ['pAgain', 'New game'], ['x', 'Look at the board']] });
+  }
+
   // ---------- play the engine ----------
   function renderPlayCard() {
     const box = $('playCard');
@@ -1525,8 +1587,10 @@ import { renderLobby } from './app/views/online.js';
     play.color = play.pick === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : play.pick;
     play.line = { kind: 'play', startFen: START, base: null, moves: [], idx: 0 };
     play.status = 'playing'; play.result = ''; play.reason = '';
+    $('endCard').hidden = true; cue('start');
     line = play.line; flipped = play.color === 'b';
     drawSquares(); renderPlayers(); refresh(null);
+    window.scrollTo({ top: 0 });
     if (play.color === 'b') engineReply();
   }
   function afterPlayMove() { if (!checkEnd()) engineReply(); else refresh(null); }
@@ -1564,6 +1628,7 @@ import { renderLobby } from './app/views/online.js';
     else { play.result = 'draw'; play.reason = c.isStalemate() ? 'stalemate' : c.isThreefoldRepetition() ? 'repetition' : c.isInsufficientMaterial() ? 'insufficient material' : 'the 50-move rule'; }
     const last = play.line.moves[play.line.moves.length - 1];
     if (play.result === 'win' && last) setTimeout(() => burst(last.to, 'brilliant'), 300);
+    endPlay();
     return true;
   }
   function takeBack() {
@@ -1628,7 +1693,7 @@ import { renderLobby } from './app/views/online.js';
     if (t === 'start') {
       lob.seeking = null; lob.code = null;
       loadOnlineGame(m.game, true);
-      if (S.sound) playMove('check');
+      cue('start');
       return;
     }
     if (!onl.game || m.gid && m.gid !== onl.game) return;
@@ -1660,7 +1725,13 @@ import { renderLobby } from './app/views/online.js';
       if (m.result) onl.newRatings = m.ratings;
       const won = m.result && ((m.result === '1-0') === (onl.you === 'w'));
       if (won && onl.line.moves.length) setTimeout(() => burst(onl.line.moves[onl.line.moves.length - 1].to, 'brilliant'), 300);
-      if (mode === 'live') { refresh(null); renderPlayers(); } else toast(m.result ? `Your online game ended: ${m.result}` : 'Your online game was aborted');
+      if (mode === 'live') {
+        refresh(null); renderPlayers();
+        const d = m.delta ? m.delta[onl.you] : 0, draw = m.result === '1/2-1/2';
+        if (m.result) showEnd({ result: draw ? 'draw' : won ? 'win' : 'loss', title: draw ? 'Draw' : won ? 'You won' : 'You lost', text: `By ${m.reason}`,
+          rating: d || m.rated ? `<div class="er num">${m.ratings[onl.you]}<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d}</span></div>` : '',
+          actions: [['oReview', 'Review the game'], ['oRematch', 'Rematch'], ['oLobby', 'New opponent']] });
+      } else toast(m.result ? `Your online game ended: ${m.result}` : 'Your online game was aborted');
       setTimeout(() => refreshLobby(true), 1200);
     }
   }
@@ -1671,6 +1742,7 @@ import { renderLobby } from './app/views/online.js';
     l.idx = l.moves.length;
     const same = onl.game === g.id && onl.line;
     if (same && onl.line.idx < onl.line.moves.length) l.idx = Math.min(onl.line.idx, l.moves.length);
+    if (!same) $('endCard').hidden = true;
     Object.assign(onl, {
       game: g.id, line: l, status: g.status === 'playing' ? 'playing' : 'over', you: g.you || 'w', clocks: g.clocks, at: performance.now(),
       clockOn: g.clockOn, firstBy: g.clockOn ? null : performance.now() + Math.max(0, (g.firstMoveBy || 0) - Date.now()),
@@ -1858,7 +1930,7 @@ import { renderLobby } from './app/views/online.js';
     let ok = m.uci === p.best || (p.alt && m.uci === p.alt.uci && Math.abs(p.bestWin - p.alt.win) < 3);
     if (!ok) { try { const c = new Chess(m.fenAfter); if (c.isCheckmate()) ok = true; } catch {} }
     if (ok) {
-      prac.state = 'right'; prac.streak++;
+      prac.state = 'right'; prac.streak++; cue('right');
       markSolved(p);
       setTimeout(() => burst(m.to, 'excellent'), 120);
       // the opponent's answer from the engine line, played a moment later
@@ -1870,7 +1942,7 @@ import { renderLobby } from './app/views/online.js';
       }, 650);
       refresh(null);
     } else {
-      prac.tries++; prac.streak = 0;
+      prac.tries++; prac.streak = 0; cue('wrong');
       shakeBoard();
       setTimeout(() => {
         if (prac.line !== line) return;
@@ -1971,7 +2043,7 @@ import { renderLobby } from './app/views/online.js';
   });
   $('playCard').onclick = e => {
     if (e.target.closest('#pStart')) return startGame();
-    if (e.target.closest('#pResign')) { play.status = 'over'; play.result = 'loss'; play.reason = 'resignation'; return refresh(null); }
+    if (e.target.closest('#pResign')) { play.status = 'over'; play.result = 'loss'; play.reason = 'resignation'; endPlay(); return refresh(null); }
     if (e.target.closest('#pBack')) return takeBack();
     if (e.target.closest('#pReview')) return reviewPlayed();
     if (e.target.closest('#pAgain')) { play.status = 'setup'; play.line = null; line = null; return refresh(null); }
@@ -2011,6 +2083,7 @@ import { renderLobby } from './app/views/online.js';
     if (t) { const after = R.evals[cur]; const pv = after.lines && after.lines[0] ? after.lines[0].pv : [after.best]; return playPv(currentFen(), pv, +t.dataset.threat); }
     const v = e.target.closest('[data-pv]');
     if (v) { const k = +v.dataset.pv; const anim = k === preview.idx + 1 ? { move: preview.line[k], dir: 1 } : null; preview.idx = k; refresh(anim); return; }
+    const gt = e.target.closest('[data-goto]'); if (gt) return go(+gt.dataset.goto);
     if (e.target.closest('#pvBack')) return go(cur);
     if (e.target.closest('#kPrev')) return jumpKey(-1);
     if (e.target.closest('#kNext')) return jumpKey(1);
@@ -2107,7 +2180,7 @@ import { renderLobby } from './app/views/online.js';
     if (upd && !upd.hidden) { upd.hidden = true; return true; }
     if (!$('promo').hidden) { $('promo').click(); return true; }
     if (!$('sheet').hidden) { if ($('progView').hidden) closeSheet(); else $('stopBtn').click(); return true; }
-    if (!$('moreSheet').hidden) { $('moreSheet').hidden = true; return true; }
+    if (!$('endCard').hidden) { $('endCard').hidden = true; return true; }
     if (editing) { $('edCancel').click(); return true; }
     if (preview) { go(cur); return true; }
     return false;

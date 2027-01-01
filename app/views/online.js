@@ -6,6 +6,7 @@ export const TCS = [
   ['10+0', 'Rapid'], ['10+5', 'Rapid'], ['15+10', 'Rapid'], ['30+0', 'Classical'],
 ];
 // [tone, short label for the status pill, longer line for the waiting panel]
+const VSCOMP = '<a class="lone" href="#/play"><span><b>Play the computer</b><small>Eight levels, works offline</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>';
 const STATE = {
   idle: ['', 'Not connected', 'Connecting to the game server.'],
   waking: ['wait', 'Waking up', 'Waking the game server. The first visit of the day can take up to a minute.'],
@@ -22,7 +23,7 @@ export function renderLobby(o) {
     <span class="conn ${tone}" role="status"><i></i>${esc(o.state === 'online' ? `${label}${o.lobby ? ` · ${o.lobby.online} online` : ''}` : label)}</span></div>`;
   if (o.state !== 'online' || !me) {
     return head + `<div class="opanel owait">${o.state === 'offline' ? '' : '<span class="spin" aria-hidden="true"></span>'}<p>${esc(long)}</p>
-      ${o.state === 'offline' ? '<button class="btn" type="button" data-o="retry">Try again</button>' : ''}</div>`;
+      ${o.state === 'offline' ? '<button class="btn" type="button" data-o="retry">Try again</button>' : ''}</div><div style="height:16px"></div>${VSCOMP}`;
   }
   const back = o.game && o.game.status === 'playing' ? `<div class="obanner"><span>Your game against ${esc(o.game.opp)} is still on.</span><button class="btn primary sm" type="button" data-o="resume">Return to the game</button></div>` : '';
   const seeking = o.seeking;
@@ -57,6 +58,7 @@ export function renderLobby(o) {
       <div class="otcs">${grid}</div>
       <p class="muted">Pick a time control and you play the next person who picks the same one. Minutes + seconds added per move.</p></section>
     <section class="opanel"><div class="sec-h"><h2>Play a friend</h2></div>${friend}</section>
+    <div class="ocomp">${VSCOMP}</div>
     <section class="opanel"><div class="sec-h"><h2>Your online games</h2></div><div id="oHist">${histRows(o)}</div></section>
     <section class="opanel"><div class="sec-h"><h2>Top players</h2></div>${board(o)}</section>
   </div>`;

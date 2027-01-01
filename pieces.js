@@ -1,5 +1,6 @@
 // Second Look: piece sets. Classic is cburnett's set (see pieces-classic.js); the rest are drawn for this project.
 import { CLASSIC } from './pieces-classic.js';
+import { drawStudio } from './pieces-studio.js';
 // License: GPL-3.0-or-later.
 
 const BASE = '<rect x="27" y="67" width="46" height="9" rx="4"/><rect x="20" y="75" width="60" height="12" rx="6"/>';
@@ -14,6 +15,7 @@ const SHAPES = {
 
 // Each set: name, and how one piece is drawn.
 export const PIECE_SETS = {
+  studio: { name: 'Studio', draw: drawStudio, box: '5.5 5 89 89' },
   classic: { name: 'Classic', raw: (color, type) => CLASSIC[color + type] },
   facet: {
     name: 'Facet',
@@ -68,7 +70,7 @@ export const PIECE_SETS = {
 export function pieceSvg(set, color, type) {
   const s = PIECE_SETS[set] || PIECE_SETS.classic;
   if (s.raw) return s.raw(color, type);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${s.draw(color, type)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${s.box || '0 0 100 100'}">${s.draw(color, type)}</svg>`;
 }
 export const pieceUrl = (set, color, type) => `url('data:image/svg+xml,${encodeURIComponent(pieceSvg(set, color, type)).replace(/'/g, '%27')}')`;
 

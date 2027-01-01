@@ -4,13 +4,13 @@ import { installPieceStyles } from './pieces.js';
 // Appearance = a surface mode (how dark or light the app is) plus an accent colour, picked
 // separately, so themes are not all shades of blue.
 export const MODES = {
-  black: { name: 'Black', scheme: 'dark', v: { bg: '#000000', s1: '#0b0b0d', s2: '#151518', s3: '#202024', border: '#232327', t1: '#f2f2f4', t2: '#a6a6ae', t3: '#6c6c75' } },
-  dark: { name: 'Dark', scheme: 'dark', v: { bg: '#0e1116', s1: '#151a21', s2: '#1c222b', s3: '#252c37', border: '#2a313c', t1: '#e8ebf0', t2: '#a3abb8', t3: '#6e7685' } },
-  slate: { name: 'Slate', scheme: 'dark', v: { bg: '#1b1e23', s1: '#22262c', s2: '#2a2f36', s3: '#343a42', border: '#363c45', t1: '#eceef1', t2: '#aab0ba', t3: '#79808b' } },
-  forest: { name: 'Forest', scheme: 'dark', v: { bg: '#0d1411', s1: '#131c18', s2: '#1a251f', s3: '#22302a', border: '#26342d', t1: '#e8f0ec', t2: '#a2b3aa', t3: '#6d7e75' } },
-  wine: { name: 'Wine', scheme: 'dark', v: { bg: '#150f12', s1: '#1d1519', s2: '#261c21', s3: '#30242a', border: '#35282f', t1: '#f2e9ed', t2: '#b8a6ae', t3: '#836f78' } },
-  light: { name: 'Light', scheme: 'light', v: { bg: '#f5f6f8', s1: '#ffffff', s2: '#eef0f3', s3: '#e3e6eb', border: '#d9dde3', t1: '#12161c', t2: '#4c5563', t3: '#7b8494' } },
-  paper: { name: 'Paper', scheme: 'light', v: { bg: '#f4efe6', s1: '#fbf8f2', s2: '#efe8dc', s3: '#e5dccc', border: '#dcd2c0', t1: '#211c15', t2: '#5c5244', t3: '#8a7f6e' } },
+  black: { name: 'Black', scheme: 'dark', v: { bg: '#0a0a0b', s1: '#151517', s2: '#1f1f23', s3: '#2c2c32', border: '#29292e', t1: '#f4f4f5', t2: '#b0b0b8', t3: '#8b8b95' } },
+  dark: { name: 'Dark', scheme: 'dark', v: { bg: '#0e1116', s1: '#151a21', s2: '#1c222b', s3: '#252c37', border: '#2a313c', t1: '#e8ebf0', t2: '#a3abb8', t3: '#8a92a1' } },
+  slate: { name: 'Slate', scheme: 'dark', v: { bg: '#1b1e23', s1: '#22262c', s2: '#2a2f36', s3: '#343a42', border: '#363c45', t1: '#eceef1', t2: '#aab0ba', t3: '#949ba6' } },
+  forest: { name: 'Forest', scheme: 'dark', v: { bg: '#0d1411', s1: '#131c18', s2: '#1a251f', s3: '#22302a', border: '#26342d', t1: '#e8f0ec', t2: '#a2b3aa', t3: '#899a91' } },
+  wine: { name: 'Wine', scheme: 'dark', v: { bg: '#150f12', s1: '#1d1519', s2: '#261c21', s3: '#30242a', border: '#35282f', t1: '#f2e9ed', t2: '#b8a6ae', t3: '#9d8992' } },
+  light: { name: 'Light', scheme: 'light', v: { bg: '#f5f6f8', s1: '#ffffff', s2: '#eef0f3', s3: '#e3e6eb', border: '#d9dde3', t1: '#12161c', t2: '#4c5563', t3: '#636c7b' } },
+  paper: { name: 'Paper', scheme: 'light', v: { bg: '#f4efe6', s1: '#fbf8f2', s2: '#efe8dc', s3: '#e5dccc', border: '#dcd2c0', t1: '#211c15', t2: '#5c5244', t3: '#736856' } },
 };
 export const ACCENTS = {
   mono: { name: 'Black & white', dark: '#f2f2f2', light: '#111111', ink: '#0b0b0c', inkLight: '#ffffff' },
@@ -28,6 +28,7 @@ const LEGACY = { midnight: ['black', 'teal'], graphite: ['black', 'teal'], ocean
 export const UI_THEMES = MODES;
 
 export const BOARDS = {
+  studio: { name: 'Studio', l: '#ecdcc0', d: '#a9825d' },
   ash: { name: 'Ash', l: '#e9e8e4', d: '#8c8c88' },
   green: { name: 'Green', l: '#eeeed2', d: '#6f9a55' },
   walnut: { name: 'Walnut', l: '#ecd7b4', d: '#a5774f' },
@@ -43,7 +44,7 @@ export const BOARDS = {
 };
 
 export const DEFAULTS = {
-  mode: 'black', accent: 'teal', board: 'ash', pieces: 'classic',
+  mode: 'black', accent: 'teal', board: 'studio', pieces: 'studio', look: 2, haptics: true, autoImport: true, reports: true,
   coords: true, animate: true, sound: true, labels: true, arrow: true,
   depth: '14', lines: 3, liveDepth: 20, live: true, ccUser: '', liUser: '', server: '',
 };
@@ -53,6 +54,8 @@ export function loadSettings() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
   if (s.ui && !s.mode && LEGACY[s.ui]) { [s.mode, s.accent] = LEGACY[s.ui]; s.pieces = 'classic'; s.board = 'ash'; }
+  // The studio look replaces the old default board and pieces once; anyone who picked their own keeps it.
+  if (s.look !== 2) { if ((s.board || 'ash') === 'ash' && (s.pieces || 'classic') === 'classic') { s.board = 'studio'; s.pieces = 'studio'; } s.look = 2; }
   return { ...DEFAULTS, ...s };
 }
 export function saveSettings(s) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
@@ -64,7 +67,7 @@ export function applySettings(s) {
   for (const [k, v] of Object.entries(t.v)) root.style.setProperty('--' + k, v);
   const light = t.scheme === 'light';
   root.style.setProperty('--accent', light ? a.light : a.dark);
-  root.style.setProperty('--on-accent', (light ? a.inkLight : a.ink) || '#ffffff');
+  root.style.setProperty('--on-accent', light ? (a.inkLight || '#ffffff') : (a.ink || '#0b0b0c'));
   root.style.colorScheme = t.scheme;
   document.body.style.colorScheme = t.scheme;
   root.dataset.scheme = t.scheme;
