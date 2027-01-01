@@ -25,8 +25,24 @@ public class UpdateFiles extends ContentProvider {
         return n != null && n.matches("SecondLook-[0-9][0-9.]{0,15}\\.apk");
     }
 
+    // Files the page shares: a review picture or a library backup, in their own folder.
+    static File shared(android.content.Context c) {
+        File d = new File(c.getCacheDir(), "shared");
+        d.mkdirs();
+        return d;
+    }
+
+    static boolean validShare(String n) {
+        return "second-look-review.png".equals(n) || "second-look-backup.json".equals(n);
+    }
+
     File file(Uri uri) throws FileNotFoundException {
         String n = uri.getLastPathSegment();
+        if (validShare(n)) {
+            File s = new File(shared(getContext()), n);
+            if (!s.isFile()) throw new FileNotFoundException("missing");
+            return s;
+        }
         if (!validName(n)) throw new FileNotFoundException("not an update");
         File f = new File(dir(getContext()), n);
         if (!f.isFile()) throw new FileNotFoundException("missing");
@@ -41,7 +57,10 @@ public class UpdateFiles extends ContentProvider {
         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
-    @Override public String getType(Uri uri) { return "application/vnd.android.package-archive"; }
+    @Override public String getType(Uri uri) {
+        String n = uri.getLastPathSegment();
+        return n != null && n.endsWith(".png") ? "image/png" : n != null && n.endsWith(".json") ? "application/json" : "application/vnd.android.package-archive";
+    }
 
     @Override
     public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {

@@ -6,3 +6,5 @@ node_modules/
 *.jks
 password.txt
 .task-notes/
+android-play/.gradle/
+android-play/**/build/

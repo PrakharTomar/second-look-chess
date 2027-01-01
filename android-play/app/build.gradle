@@ -1,0 +1,28 @@
+// The Google Play build of Second Look: the same app code as ../android, for current Android versions,
+// without the self-updater (Play delivers updates). License: GPL-3.0-or-later.
+plugins { id 'com.android.application' }
+def site = rootProject.file('..')
+def www = layout.buildDirectory.dir('www')
+def info = layout.buildDirectory.dir('info')
+tasks.register('copyWeb', Sync) {
+    from(site) { include '*.js', 'index.html', 'LICENSE.txt', 'manifest.webmanifest', 'app/**', 'styles/**', 'lib/**', 'engine/*.js', 'engine/*.wasm', 'data/*.json', 'fonts/*.woff2', 'icons/**'; exclude 'sw.js' }
+    into www.map { it.dir('www') }
+}
+tasks.register('buildInfo') {
+    outputs.dir(info)
+    doLast { def f = info.get().file('app/secondlook/chess/BuildInfo.java').asFile; f.parentFile.mkdirs(); f.text = 'package app.secondlook.chess;\nfinal class BuildInfo { static final String UPDATE_REPO = ""; }\n' }
+}
+android {
+    namespace 'app.secondlook.chess'
+    compileSdk 36
+    defaultConfig { applicationId 'app.secondlook.chess'; minSdk 24; targetSdk 36; versionCode((System.getenv('VERSION_CODE') ?: '200').toInteger()); versionName System.getenv('VERSION') ?: '2.0.0' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    sourceSets.main { java.srcDirs += [site.toPath().resolve('android/src').toFile(), info.get().asFile]; assets.srcDirs += www.get().asFile }
+    // Signing is used only when the key is provided; otherwise the bundle is left unsigned.
+    if (System.getenv('KEYSTORE')) {
+        signingConfigs { release { storeFile file(System.getenv('KEYSTORE')); storePassword System.getenv('KEYPASS'); keyAlias System.getenv('KEY_ALIAS') ?: 'secondlook'; keyPassword System.getenv('KEYPASS') } }
+        buildTypes.release.signingConfig signingConfigs.release
+    }
+    lint { abortOnError false }
+}
+tasks.named('preBuild') { dependsOn 'copyWeb', 'buildInfo' }

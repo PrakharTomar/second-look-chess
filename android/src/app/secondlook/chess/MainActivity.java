@@ -75,6 +75,8 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        // Builds for newer Android versions draw behind the system bars; Edge keeps the page clear of them.
+        try { Class.forName("app.secondlook.chess.Edge").getMethod("fit", Activity.class).invoke(null, this); } catch (Throwable ignored) { }
         web.loadUrl("https://" + HOST + "/index.html");
         handle(getIntent());
         // Look for new releases in the background, and set up the notification channel for them.
@@ -406,6 +408,29 @@ public class MainActivity extends Activity {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
                     cm.setPrimaryClip(ClipData.newPlainText("Annotated PGN", text));
                     Toast.makeText(MainActivity.this, "Copied", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        // Share a review picture or a backup file the page made.
+        @JavascriptInterface
+        public void shareFile(final String name, final String type, final String base64, final String text) {
+            if (!UpdateFiles.validShare(name) || base64 == null || base64.length() > 60000000) return;
+            try {
+                FileOutputStream o = new FileOutputStream(new File(UpdateFiles.shared(MainActivity.this), name));
+                o.write(android.util.Base64.decode(base64, 0));
+                o.close();
+            } catch (Exception e) { return; }
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    Uri u = Uri.parse("content://" + UpdateFiles.AUTHORITY + "/" + name);
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType(name.endsWith(".png") ? "image/png" : "application/json");
+                    i.putExtra(Intent.EXTRA_STREAM, u);
+                    if (text != null && text.length() > 0) i.putExtra(Intent.EXTRA_TEXT, text);
+                    i.setClipData(ClipData.newRawUri("Second Look", u));
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(i, "Share"));
                 }
             });
         }

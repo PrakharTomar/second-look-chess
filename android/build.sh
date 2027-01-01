@@ -16,7 +16,7 @@ javac --release 8 -nowarn -cp "$JARS/android-4.1.1.4.jar" -d "$WORK/stubs" "$HER
 javac --release 8 -nowarn -cp "$JARS/android-4.1.1.4.jar:$WORK/stubs" -d "$WORK/classes" $(find "$HERE/src" "$WORK/gen" -name '*.java')
 java -cp "$JARS/dalvik-dx-9.0.0_r3.jar" com.android.dx.command.Main --dex --min-sdk-version=24 --output="$WORK/classes.dex" "$WORK/classes"
 # the web app, as served inside the APK
-( cd "$ROOT" && cp index.html *.js LICENSE.txt "$WORK/www/" && cp -r styles app "$WORK/www/" \
+( cd "$ROOT" && cp index.html *.js LICENSE.txt "$WORK/www/" && cp -r styles app icons manifest.webmanifest "$WORK/www/" \
   && mkdir -p "$WORK/www/lib" "$WORK/www/engine" "$WORK/www/data" "$WORK/www/fonts" \
   && cp lib/chess.js "$WORK/www/lib/" && cp engine/stockfish.js engine/stockfish.wasm engine/stockfish-asm.js "$WORK/www/engine/" \
   && cp data/*.json "$WORK/www/data/" && cp fonts/*.woff2 "$WORK/www/fonts/" )

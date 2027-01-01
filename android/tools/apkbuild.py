@@ -137,6 +137,8 @@ def manifest(theme_id):
     x.end('uses-sdk')
     x.start('uses-permission', [('name', T_STRING, 'android.permission.INTERNET')])
     x.end('uses-permission')
+    x.start('uses-permission', [('name', T_STRING, 'android.permission.VIBRATE')])
+    x.end('uses-permission')
     # Lets the in-app updater hand a downloaded update to Android's installer (the user still confirms).
     x.start('uses-permission', [('name', T_STRING, 'android.permission.REQUEST_INSTALL_PACKAGES')])
     x.end('uses-permission')
