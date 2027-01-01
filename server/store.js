@@ -37,7 +37,9 @@ async function rest(path, { method = 'GET', body, prefer } = {}) {
   if (prefer) headers.Prefer = prefer;
   const r = await fetch(`${URL_}/rest/v1/${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error(`Supabase ${method} ${path.split('?')[0]}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-  return r.status === 204 ? null : r.json();
+  // A write with return=minimal answers 201 with an empty body, which is not JSON.
+  const text = await r.text();
+  return text ? JSON.parse(text) : null;
 }
 
 const pub = p => ({ id: p.id, name: p.name, rating: p.rating, games: p.games, wins: p.wins, draws: p.draws, losses: p.losses,
