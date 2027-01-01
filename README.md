@@ -8,9 +8,10 @@ line after every mistake.
 
 Beyond the review: an analysis board with live engine lines, play against
 Stockfish at eight levels and then review the game, online games against
-people with clocks and ratings, practise your own mistakes as puzzles, a
-searchable game library and statistics, short coach notes on key moves, and
-an estimated "played like" rating.
+people with clocks and ratings, puzzles by theme
+with your own rating (from the public-domain Lichess database) and from your own
+mistakes, patterns across your games, a searchable library and statistics, short
+coach notes on key moves, and an estimated "played like" rating.
 
 ## Use it on the web
 The site is the repository itself: Vercel (or GitHub Pages) serves `index.html` from the root of `main`,
@@ -26,7 +27,8 @@ device; a "device code" carries them to another device. Finished games and ratin
 Supabase (tables `players` and `online_games`, readable only with the secret key); without
 `SUPABASE_URL` and `SUPABASE_SECRET_KEY` the server keeps them in memory. `render.yaml` deploys it to
 Render; `GET /api/health` answers for health checks and keep-awake pings. `cd server && npm test` plays a
-few games against a local copy. The app's default server is set in `app/online.js`, and Settings can
+few games against a local copy, and against a stand-in for Supabase. `supabase/migrations/` holds the tables for
+sync, friends, ratings per speed and games that survive a restart; the server turns each on once it exists. The app's default server is set in `app/online.js`, and Settings can
 point it at another one.
 
 ## Files
@@ -41,10 +43,15 @@ point it at another one.
 - `icons.js`: move-label badges on one red (blunder) to blue (brilliant) scale
 - `fonts/`: Outfit and Inter (SIL OFL)
 - `coach.js`: plain-language notes on key moves, and the accuracy-to-rating estimate
-- `library.js`: saved games (localStorage, newest 80)
+- `library.js`: saved games (IndexedDB, newest 3,000), with backup files
+- `app/story.js`, `app/insights.js`: where a game turned, and patterns across games; `app/puzzles.js`: puzzles, rating and streak
+- `app/sync.js`: optional library sync through the game server; `app/share-card.js`: a review as a picture; `app/report.js`: crash reports
+- `sw.js`, `manifest.webmanifest`, `icons/`: the installable, offline website
+- `pieces-studio.js`: the default piece set, drawn for this project
 - `importer.js`: recent games by username from the Chess.com and Lichess public APIs (the Android app's HTTP bridge, or the browser on the website)
 - `updater.js`: the Android app's update banner (GitHub Releases of this repository)
 - `settings.js`, `sound.js`: themes, boards, pieces and preferences; move sounds
+- `android-play/`: the Google Play build (Gradle, current Android versions, no self-updater)
 - `android/`: Android app (WebView shell that serves the app from the APK's assets, fully offline)
 - `data/openings.json`: opening names built from lichess-org/chess-openings
 - `data/samples.json`: pre-computed reviews of the three sample games
@@ -90,3 +97,9 @@ build, and attach the APK to a release tagged `v<version>`.
 GPL-3.0-or-later (see LICENSE.txt). Stockfish is GPL-3.0; chess.js is BSD-2-Clause
 (lib/chess.js.LICENSE); Outfit and Inter are SIL OFL 1.1 (fonts/); the opening list is CC0.
 The pieces, label icons and app icon are original to this project.
+
+## Checks
+`node --test tests/unit.test.js` covers the review, story, insights, puzzles and library code; `node tests/e2e.mjs`
+drives the whole app in a browser. Both run on every push (`.github/workflows/check.yml`), along with the Android
+build, whose test APK and Play bundle can be downloaded from the run. To sign the bundle, set `KEYSTORE`, `KEYPASS`
+and `KEY_ALIAS` when running `gradle bundleRelease` in `android-play/`.
