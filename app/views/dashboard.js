@@ -37,7 +37,7 @@ function lastReview(g) {
   const k = keyPosition(g), o = outcomeOf(g), a = myAccuracy(g);
   const line = [o ? `${RES[o]}` : g.result, g.opening, fmtDay(g.date)].filter(Boolean).join(' · ');
   return `<section class="hero"><button class="hero-b" type="button" data-open="${esc(g.id)}" aria-label="Open the review">${miniBoard(k.fen, { flipped: g.side === 'b', move: k.uci })}</button>
-    <div class="hero-t"><small>Your last review</small><h2>${g.side ? 'vs ' : ''}${esc(opponentOf(g))}</h2><p>${esc(line)}</p>
+    <div class="hero-t"><small>Your latest reviewed game</small><h2>${g.side ? 'vs ' : ''}${esc(opponentOf(g))}</h2><p>${esc(line)}</p>
       <div class="hero-n">${a != null ? `<div><b class="num">${a.toFixed(1)}</b><small>accuracy</small></div><div><b class="num">${estimateRating(a)}</b><small>played like</small></div>` : `<div><b class="num">${(g.accW ?? 0).toFixed(1)}</b><small>White accuracy</small></div><div><b class="num">${(g.accB ?? 0).toFixed(1)}</b><small>Black accuracy</small></div>`}</div>
       <div class="row"><button class="btn primary" type="button" data-open="${esc(g.id)}">Open the review</button><button class="btn" type="button" data-act="import">Review another game</button></div></div></section>`;
 }
@@ -51,14 +51,14 @@ export function gameCard(g) {
 
 export function renderDashboard({ games, settings, puzzle = null, tip = null, status = '' }) {
   const done = games.filter(g => !g.todo);
-  const last = done.slice().sort((a, b) => (b.saved || b.date || 0) - (a.saved || a.date || 0))[0];
+  const last = done[0];
   const mine = done.filter(g => myAccuracy(g) != null), trend = mine.slice(0, 20).map(myAccuracy).reverse();
   const avg = mine.length ? mine.slice(0, 20).reduce((s, g) => s + myAccuracy(g), 0) / Math.min(20, mine.length) : null;
   const recent = games.filter(g => g !== last).slice(0, 6);
   return `<div class="dash">
     <header class="dhead"><h1>${greeting()}</h1>${status ? `<p class="dstat" role="status">${status}</p>` : ''}</header>
     <div class="dtop">${last ? lastReview(last) : starter(settings)}
-      ${puzzle ? `<a class="pzl" href="#/practice" data-puzzle="${esc(puzzle.kind)}">${miniBoard(puzzle.fen, { flipped: puzzle.color === 'b' })}<span class="pzl-t"><b>${esc(puzzle.title)}</b><small>${esc(puzzle.sub)}</small></span></a>` : ''}</div>
+      ${puzzle ? `<a class="pzl" href="${esc(puzzle.href)}">${miniBoard(puzzle.fen, { flipped: puzzle.color === 'b' })}<span class="pzl-t"><b>${esc(puzzle.title)}</b><small>${esc(puzzle.sub)}</small></span></a>` : ''}</div>
     <nav class="pstrip" aria-label="Play">
       <a href="#/online">${ICON.bolt}<span><b>Play online</b><small>Rated games with clocks</small></span></a>
       <a href="#/play">${ICON.computer}<span><b>Play the computer</b><small>Eight levels</small></span></a>

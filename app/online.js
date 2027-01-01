@@ -19,10 +19,21 @@ export function useTransferCode(code) {
   return true;
 }
 
+export function setIdentity(id, token) { saveIdentity({ id, token }); }
+// A call to the game server as this device's player (or as nobody, when there is none yet).
+export async function apiPost(base, path, data) {
+  const me = loadIdentity(), headers = { 'Content-Type': 'application/json' };
+  if (me.id && me.token) headers.Authorization = `Bearer ${me.id}.${me.token}`;
+  let r; try { r = await fetch(base + path, { method: 'POST', headers, body: JSON.stringify(data), credentials: 'omit' }); } catch { throw new Error('The server could not be reached. Check your internet connection.'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `The server answered ${r.status}.`);
+  return j;
+}
+
 export function createOnline({ server, onEvent }) {
   const base = () => String(server() || DEFAULT_SERVER).trim().replace(/\/+$/, '');
   const wsUrl = () => base().replace(/^http/, 'ws') + '/ws';
-  const o = { state: 'idle', me: null, ws: null, tries: 0, wanted: false, queue: [] };
+  const o = { state: 'idle', me: null, has: {}, ws: null, tries: 0, wanted: false, queue: [] };
   let pingTimer = null, retryTimer = null;
   const emit = (t, d) => { try { onEvent(t, d); } catch (e) { console.error(e); } };
   const setState = s => { if (o.state !== s) { o.state = s; emit('state', s); } };
@@ -52,7 +63,7 @@ export function createOnline({ server, onEvent }) {
     ws.onmessage = e => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'welcome') {
-        o.tries = 0;
+        o.tries = 0; o.has = m.has || {};
         const id = loadIdentity();
         saveIdentity({ ...id, id: m.me.id, token: m.token || (id.id === m.me.id ? id.token : null), name: m.me.name });
         o.me = { ...m.me, token: loadIdentity().token };

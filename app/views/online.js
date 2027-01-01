@@ -1,5 +1,6 @@
 // Second Look: the Play Online lobby: who you are, quick pairing, a game with a friend, and your history.
 // License: GPL-3.0-or-later.
+import { avatar } from '../ui.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const TCS = [
   ['1+0', 'Bullet'], ['3+0', 'Blitz'], ['3+2', 'Blitz'], ['5+0', 'Blitz'],
@@ -46,18 +47,16 @@ export function renderLobby(o) {
   return head + back + `<div class="ogrid">
     <section class="opanel ome">
       <div class="sec-h"><h2>You</h2></div>
-      <div class="whoami"><div><b id="oName">${esc(me.name)}</b><small>${esc(rec)}</small></div><div class="r"><b class="num">${me.rating}</b><small>rating</small></div></div>
+      <div class="whoami">${avatar(me.name)}<div><b id="oName">${esc(me.name)}</b><small>${esc(rec)}</small></div><div class="r">${me.ratings ? '' : `<b class="num">${me.rating}</b><small>rating</small>`}</div></div>
+      ${me.ratings ? `<div class="rates sm">${[['Bullet', 'bullet'], ['Blitz', 'blitz'], ['Rapid', 'rapid'], ['Classical', 'classical']].map(([l, k]) => `<div><b class="num">${me.ratings[k]}</b><small>${l}</small></div>`).join('')}</div>` : ''}
       <div class="orow"><input class="text" id="oNewName" maxlength="20" placeholder="Change your name" aria-label="New name" value=""><button class="btn sm" type="button" data-o="rename">Save</button></div>
-      <details class="odev"><summary>Use on another device</summary>
-        <p class="muted">Your games and rating belong to this device. To carry them to your phone or computer, copy this code there. Keep it private: it works like a password.</p>
-        <div class="orow"><input class="text" readonly value="${esc(o.transfer)}" aria-label="Your device code" id="oMine"><button class="btn sm" type="button" data-o="copymine">Copy</button></div>
-        <div class="orow"><input class="text" id="oTheirs" placeholder="Paste a code from your other device" aria-label="Code from another device"><button class="btn sm" type="button" data-o="usecode">Use</button></div>
-      </details>
+      <p class="muted">Use the same player on your phone and computer: <a href="#/settings">link a device in Settings</a>.</p>
     </section>
     <section class="opanel oquick"><div class="sec-h"><h2>Quick game</h2>${seeking ? '<button class="btn sm" type="button" data-o="cancel">Stop looking</button>' : ''}</div>
       <div class="otcs">${grid}</div>
       <p class="muted">Pick a time control and you play the next person who picks the same one. Minutes + seconds added per move.</p></section>
-    <section class="opanel"><div class="sec-h"><h2>Play a friend</h2></div>${friend}</section>
+    <section class="opanel"><div class="sec-h"><h2>Play a friend</h2></div>${friend}<p class="muted">Games with friends are not rated.</p></section>
+    ${o.friends ? `<section class="opanel"><div class="sec-h"><h2>Friends</h2></div>${friendRows(o)}</section>` : ''}
     <div class="ocomp">${VSCOMP}</div>
     <section class="opanel"><div class="sec-h"><h2>Your online games</h2></div><div id="oHist">${histRows(o)}</div></section>
     <section class="opanel"><div class="sec-h"><h2>Top players</h2></div>${board(o)}</section>
@@ -79,4 +78,12 @@ function board(o) {
   if (!o.leaders) return '<p class="muted">Loading</p>';
   if (!o.leaders.length) return '<p class="muted">Nobody has finished a game yet. Be the first.</p>';
   return `<ol class="olead">${o.leaders.slice(0, 10).map(p => `<li${p.id === o.me.id ? ' class="me"' : ''}><span>${esc(p.name)}</span><b class="num">${p.rating}</b></li>`).join('')}</ol>`;
+}
+
+function friendRows(o) {
+  if (!o.friends.length) return '<p class="muted">After an online game, tap Add friend, and they show up here so you can play again.</p>';
+  const order = { asked: 0, friend: 1, sent: 2 };
+  return o.friends.slice().sort((a, b) => order[a.status] - order[b.status] || b.online - a.online).map(f => `<div class="fr">${avatar(f.name)}<span class="t">${esc(f.name)}<small>${f.status === 'asked' ? 'wants to be friends' : f.status === 'sent' ? 'request sent' : f.busy ? 'in a game' : f.online ? 'online' : 'offline'}</small></span>
+    ${f.status === 'asked' ? `<button class="btn sm primary" type="button" data-fadd="${esc(f.id)}">Accept</button>` : f.status === 'friend' && f.online && !f.busy ? `<button class="btn sm primary" type="button" data-finv="${esc(f.id)}">Play</button>` : ''}
+    <button class="btn sm ghost" type="button" data-fdel="${esc(f.id)}">${f.status === 'asked' ? 'Decline' : f.status === 'sent' ? 'Cancel' : 'Remove'}</button></div>`).join('');
 }

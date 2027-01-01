@@ -2,6 +2,7 @@
 // License: GPL-3.0-or-later.
 import { estimateRating } from '../../coach.js';
 import { CLASSES } from '../../review.js';
+import { insights } from '../insights.js';
 import { outcomeOf, myAccuracy } from './dashboard.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,6 +65,7 @@ export function renderStatsView(games, settings) {
       <div><b class="num">${acc == null ? '–' : acc.toFixed(1)}</b><small>avg accuracy</small></div>
       <div><b class="num">${acc == null ? '–' : '≈' + estimateRating(acc)}</b><small>played like</small></div>
     </section>
+    ${(t => t.length ? `<section class="swide work"><h2>What to work on</h2><div>${t.map(x => `<article><h3>${esc(x.title)}</h3><p>${esc(x.text)}</p><a class="btn sm" href="${esc(x.href)}">${esc(x.action)}</a></article>`).join('')}</div></section>` : '')(insights(games))}
     <section class="spanel swide"><div class="sec-h"><h2>Accuracy over time</h2></div>${chart(points)}</section>
     <section class="spanel"><div class="sec-h"><h2>Results</h2></div>
       <div class="srow"><span>All</span>${bar(all)}<span class="num">${all.win}–${all.draw}–${all.loss}</span></div>

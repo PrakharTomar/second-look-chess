@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#0a0a0b">
 <title>Second Look chess review</title>
 <meta name="claude:search" content="A free chess game review, analysis and training app. Paste a game's PGN and the Stockfish engine, running on your own device, labels every move from brilliant to blunder on a red-to-blue scale, scores accuracy and draws an evaluation graph. Make your own moves on the board with live engine lines, use the open analysis board, play the engine at chosen levels, practise your own mistakes as puzzles, and keep a library of reviewed games with an accuracy trend. Several colour themes, boards and original piece sets.">
+<meta name="description" content="Free chess game review. See where your games turn, practise puzzles and play, with Stockfish running on your own device.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="styles/tokens.css">
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/layout.css">
@@ -115,7 +119,7 @@
       <table class="counts" id="counts" role="tabpanel" hidden></table>
       <div id="keep" role="tabpanel" hidden>
         <p class="muted">Copy or share the game with every label and the engine's evaluation as PGN comments, ready for any chess app.</p>
-        <div class="acts"><button class="btn" id="copyBtn" type="button">Copy annotated PGN</button><button class="btn" id="shareBtn" type="button" hidden>Share</button></div>
+        <div class="acts"><button class="btn primary" id="imgBtn" type="button">Share as a picture</button><button class="btn" id="copyBtn" type="button">Copy annotated PGN</button><button class="btn" id="shareBtn" type="button" hidden>Share</button></div>
         <p class="muted" id="copyMsg"></p>
         <textarea class="copyout" id="copyOut" readonly hidden aria-label="Annotated PGN"></textarea>
       </div>
@@ -160,6 +164,18 @@
     <input class="text" id="sCc" autocomplete="off" autocapitalize="off" spellcheck="false">
     <label class="lbl2" for="sLi">Lichess username</label>
     <input class="text" id="sLi" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="toggles"><label class="switch"><span>Bring in and review my new games automatically</span><input type="checkbox" id="sAuto"><i></i></label></div>
+    <h3>Your games on every device</h3>
+    <div id="syncBox" hidden><div class="toggles"><label class="switch"><span>Sync my game library</span><input type="checkbox" id="sSync"><i></i></label></div>
+    <p class="muted" id="syncMsg" role="status" style="margin-top:6px"></p></div>
+    <p class="muted" id="syncOff">Link your devices to use the same online player on all of them.</p>
+    <div class="row" style="margin-top:12px"><button class="btn" type="button" id="linkMake">Link another device</button></div>
+    <div id="linkOut" class="linkout" role="status" hidden></div>
+    <label class="lbl2" for="linkIn">Have a code from your other device?</label>
+    <div class="row" style="flex-wrap:nowrap"><input class="text num" id="linkIn" inputmode="numeric" maxlength="9" placeholder="8-digit code" autocomplete="off"><button class="btn" type="button" id="linkUse">Link</button></div>
+    <p class="muted" style="margin-top:6px">This device then uses that player instead of its own.</p>
+    <span class="lbl2">Backup file</span>
+    <div class="row"><button class="btn" type="button" id="bkSave">Save a backup</button><label class="btn" for="bkFile">Restore a backup</label><input type="file" id="bkFile" accept=".json,application/json" class="vh"></div>
     <h3>Online play</h3>
     <label class="lbl2" for="sSrv" style="margin-top:0">Game server</label>
     <input class="text" id="sSrv" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
@@ -182,6 +198,9 @@
         <h3>App</h3>
         <div class="row" style="align-items:center;gap:12px"><span class="muted" id="verTxt" style="flex:1"></span><button class="btn" id="chkUpd" type="button">Check for updates</button></div>
       </div>
+      <h3>Privacy</h3>
+      <div class="toggles"><label class="switch"><span>Send a report when the app breaks</span><input type="checkbox" id="sRep"><i></i></label></div>
+      <p class="muted" style="margin-top:6px">A report holds the error, the app version and the page name. It never includes your games or your name.</p>
       <h3>About</h3>
       <div class="about">
   <div>
@@ -195,7 +214,7 @@
   </div>
   <div>
     <h3>Private, free, open source</h3>
-    <p>Your games stay on your device; importing only reads your public games from Chess.com or Lichess. Licensed GPL v3, with Stockfish (GPL v3), chess.js (BSD), the Outfit and Inter fonts (OFL) and opening names from the Lichess chess-openings list (CC0). The Classic pieces are by Colin M. L. Burnett (GPL v2 or later); the other pieces, boards and icons are drawn for Second Look.</p>
+    <p>Your games stay on your device unless you turn on sync. Importing only reads your public games from Chess.com or Lichess. Puzzles come from the public-domain Lichess puzzle database. Licensed GPL v3, with Stockfish (GPL v3), chess.js (BSD), the Outfit and Inter fonts (OFL) and opening names from the Lichess chess-openings list (CC0). The Classic pieces are by Colin M. L. Burnett (GPL v2 or later); the other pieces, boards and icons are drawn for Second Look.</p>
   </div>
 </div>
       </div>

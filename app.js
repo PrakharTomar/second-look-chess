@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { UI_THEMES, BOARDS, loadSettings, saveSettings, applySettings } from './settings.js';
 import { playMove, buzz } from './sound.js';
 import { explain, estimateRating } from './coach.js';
-import { listGames, getGame, saveGame, removeGame, restoreGame, gameId, trimEvals } from './library.js';
+import { initLibrary, listGames, getGame, saveGame, saveGames, removeGame, restoreGame, gameId, trimEvals, removed, onLibrary, backup, restoreBackup } from './library.js';
 import { canImport, fetchGames } from './importer.js';
 import { initUpdater, checkNow, canUpdate, appVersion } from './updater.js';
 import { initRouter, setRoute, WORKSPACE, TITLES } from './app/router.js';
@@ -16,10 +16,15 @@ import { renderDashboard } from './app/views/dashboard.js';
 import { libraryShell, libraryRows, libFilters } from './app/views/library.js';
 import { renderStatsView } from './app/views/stats.js';
 import { MODES, ACCENTS } from './settings.js';
-import { createOnline, loadIdentity, transferCode, useTransferCode, DEFAULT_SERVER, WEB_URL } from './app/online.js';
+import { createOnline, loadIdentity, setIdentity, apiPost, DEFAULT_SERVER, WEB_URL } from './app/online.js';
+import { syncNow, syncState, setSync } from './app/sync.js';
+import { insights } from './app/insights.js';
+import * as pz from './app/puzzles.js';
+import { shareCard } from './app/share-card.js';
+import { watchErrors } from './app/report.js';
 import { renderLobby } from './app/views/online.js';
 import { renderProfile } from './app/views/profile.js';
-import { avatar } from './app/ui.js';
+import { avatar, keyPosition } from './app/ui.js';
 import { story, phaseAccuracy, moveNo } from './app/story.js';
 
 {
@@ -46,6 +51,8 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       bridge.systemBars(v('--bg'), innerWidth < 700 ? v('--s1') : v('--bg'), document.documentElement.dataset.scheme === 'light');
     } catch {}
   }
+  const serverBase = () => String(S.server || DEFAULT_SERVER).trim().replace(/\/+$/, '');
+  watchErrors({ base: serverBase, enabled: () => S.reports, page: () => location.hash.split('?')[0] });
   syncBars();
   let barsTimer = null;
   addEventListener('resize', () => { clearTimeout(barsTimer); barsTimer = setTimeout(syncBars, 200); });
@@ -71,11 +78,12 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     { name: 'Full strength', about: null, skill: 20, movetime: 1200 },
   ];
   const play = { line: null, color: 'w', pick: 'w', level: 4, status: 'setup', result: '', reason: '', thinking: false };
-  const prac = { list: null, i: 0, tries: 0, state: 'empty', streak: 0, hint: false, line: null };
+  const prac = { list: null, i: 0, tries: 0, state: 'empty', streak: 0, hint: false, line: null, src: null, last: null, scored: null, error: '' };
+  let pre = null, preSel = null;   // a move made ahead of time, while the other side thinks
   // online play: the live game, and the lobby around it
   const onl = { game: null, line: null, status: 'none', you: 'w', clocks: { w: 0, b: 0 }, at: 0, clockOn: false, firstBy: null, inc: 0, tc: '',
     result: null, reason: '', drawOffer: null, oppOnline: true, rematch: null, delta: null, names: {}, ratings: {}, confirm: false };
-  const lob = { seeking: null, code: null, lobby: null, history: null, leaders: null };
+  const lob = { seeking: null, code: null, lobby: null, history: null, leaders: null, friends: null };
   let net = null, resumeLive = false;
   let pendingMeta = null;   // side, date and site of a game about to be reviewed
   let readyResolve; const ready = new Promise(r => { readyResolve = r; });
@@ -124,7 +132,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (!line && (mode === 'play' || mode === 'practice' || mode === 'library' || mode === 'live')) return { fen: START, kind: 'idle' };
     if (line) {
       const m = line.moves[line.idx - 1] || null;
-      return { fen: lineFen(line), move: m, cls: m && m.settled ? m.cls : null, pending: !!(m && !m.settled && S.live && !hidingEngine()), kind: 'line' };
+      return { fen: lineFen(line), move: m || (line.kind === 'prac' ? prac.last : null), cls: m && m.settled ? m.cls : null, pending: !!(m && !m.settled && S.live && !hidingEngine()), kind: 'line' };
     }
     if (preview) { const s = preview.line[preview.idx]; return { fen: s.fen, move: s, kind: 'preview' }; }
     if (!R) return { fen: START, kind: 'game' };
@@ -213,7 +221,9 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       }
     } catch { /* editor positions can be illegal */ }
     if (sel) hl += `<i class="hl sel" style="transform:${place(sel)}"></i>`;
-    if (mode === 'practice' && prac.hint && prac.state === 'solve' && prac.list[prac.i]) hl += `<i class="hl hint" style="transform:${place(prac.list[prac.i].best.slice(0, 2))}"></i>`;
+    if (mode === 'practice' && prac.hint && prac.state === 'solve' && prac.list[prac.i]) hl += `<i class="hl hint" style="transform:${place((prac.list[prac.i].sol ? prac.list[prac.i].sol[line.idx] || '' : prac.list[prac.i].best).slice(0, 2) || 'a1')}"></i>`;
+    if (preSel) hl += `<i class="hl pre" style="transform:${place(preSel)}"></i>`;
+    if (pre) hl += `<i class="hl pre" style="transform:${place(pre.from)}"></i><i class="hl pre" style="transform:${place(pre.to)}"></i>`;
     $('hls').innerHTML = hl;
     $('fx').innerHTML = fx + arrowSvg(st);
     $('fx').dataset.mark = markKey(st);
@@ -225,7 +235,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
 
   // Puzzles and games against the engine hide its opinion until they are over.
   function hidingEngine() {
-    return (mode === 'practice' && prac.state === 'solve') || (mode === 'play' && play.status !== 'over') || (mode === 'live' && onl.status === 'playing');
+    return (mode === 'practice' && ['solve', 'loading', 'error', 'empty'].includes(prac.state)) || (mode === 'play' && play.status !== 'over') || (mode === 'live' && onl.status === 'playing');
   }
   function arrowSvg(st) {
     if (!S.arrow || st.kind === 'edit' || hidingEngine()) return '';
@@ -288,7 +298,12 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
   function canMove() {
     if (editing || reviewing || !$('promo').hidden) return false;
     if (mode === 'library') return false;
-    if (mode === 'practice') return !!line && (prac.state !== 'solve' || line.idx === 0);
+    if (mode === 'practice') {
+      if (!line || prac.state === 'loading') return false;
+      if (prac.state !== 'solve') return true;
+      const p = prac.list[prac.i];
+      return p.sol ? line.idx === line.moves.length && currentFen().split(' ')[1] === p.color : line.idx === 0;
+    }
     if (mode === 'play') {
       if (!line) return false;
       if (play.status === 'over') return true;
@@ -300,6 +315,19 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       return line === onl.line && line.idx === line.moves.length && currentFen().split(' ')[1] === onl.you && !!net && net.state === 'online';
     }
     return true;
+  }
+  // Premoves: pick your move while the other side thinks; it is played the moment it becomes legal.
+  function canPre() {
+    if (!line || line.idx !== line.moves.length || editing) return false;
+    const turn = currentFen().split(' ')[1];
+    return (mode === 'live' && onl.status === 'playing' && line === onl.line && turn !== onl.you) || (mode === 'play' && play.status === 'playing' && turn !== play.color);
+  }
+  function setPre(v, s = null) { pre = v; preSel = s; renderBoard(null); }
+  function firePre() {
+    if (!pre || !canMove()) return;
+    const p = pre; pre = null; preSel = null;
+    const t = legalTargets(p.from).filter(m => m.to === p.to);
+    if (t.length) setTimeout(() => { if (canMove()) playUserMove(p.from, p.to, t[0].promotion ? 'q' : undefined, true); }, 60); else renderBoard(null);
   }
   function legalTargets(from) {
     try { return new Chess(currentFen()).moves({ square: from, verbose: true }); } catch { return []; }
@@ -369,7 +397,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     refresh(dropped ? null : { move: m, dir: 1 });
     if (line.kind === 'ana') saveAnalysis();
     if (line.kind === 'play') afterPlayMove();
-    if (line.kind === 'prac' && prac.state === 'solve' && line.idx === 1) checkPuzzle(m);
+    if (line.kind === 'prac' && prac.state === 'solve' && (line.idx === 1 || prac.list[prac.i].sol)) checkPuzzle(m);
     return true;
   }
   function pushMove(l, m) {
@@ -425,6 +453,15 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (!sq) return;
     { const a = annFor(currentFen()); if (a.size) { a.clear(); drawAnnotations(); } }
     if (editing) { editTap(sq); return; }
+    if (canPre()) {
+      const p = new Chess(currentFen()).get(sq), mine = mode === 'live' ? onl.you : play.color;
+      if (preSel && preSel !== sq) return setPre({ from: preSel, to: sq });
+      if (!p || p.color !== mine || preSel === sq) return setPre(null);
+      setPre(null, sq);
+      ptr = { id: e.pointerId, sq, x: e.clientX, y: e.clientY, drag: null, piece: p, pre: true };
+      $('board').setPointerCapture(e.pointerId);
+      return;
+    }
     if (!canMove()) return;
     let c; try { c = new Chess(currentFen()); } catch { return; }
     const p = c.get(sq);
@@ -463,6 +500,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (p.drag) {
       p.drag.remove();
       const to = e.type === 'pointerup' ? squareAt(e) : null;
+      if (p.pre) { setPre(to && to !== p.sq ? { from: p.sq, to } : null); return firePre(); }
       if (to && to !== p.sq && legalTargets(p.sq).some(m => m.to === to)) { sel = null; tryMove(p.sq, to, true); }
       else { const orig = $('pcs').querySelector(`[data-sq="${p.sq}"]`); if (orig) orig.classList.remove('lift'); }
     }
@@ -478,7 +516,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (!S.live || reviewing || editing || mode === 'library') return;
     if (mode === 'play' && play.status !== 'over') return;
     if (mode === 'live' && onl.status === 'playing') return;
-    if (mode === 'practice' && prac.state === 'solve') return;
+    if (mode === 'practice' && hidingEngine()) return;
     let fen = currentFen();
     // On a final position there is nothing to search, so judge the move that led to it instead.
     if (terminalScore(fen)) { const m = view().move; if (m && m.fenBefore && !m.settled && !(evalCache.get(m.fenBefore)?.depth >= 12)) fen = m.fenBefore; }
@@ -631,7 +669,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       const lv = LEVELS[play.level - 1], bot = `Stockfish · ${lv.name}`;
       h = play.color === 'w' ? { White: 'You', Black: bot } : { White: bot, Black: 'You' };
     }
-    if (mode === 'practice' && prac.list && prac.list[prac.i]) { const g = prac.list[prac.i].game; h = { White: g.white, Black: g.black }; }
+    if (mode === 'practice' && prac.list && prac.list[prac.i]) { const g = prac.list[prac.i].game; h = g ? { White: g.white, Black: g.black } : {}; }
     if (mode === 'live' && onl.line) h = { White: onl.names.w, Black: onl.names.b, WhiteElo: onl.ratings.w, BlackElo: onl.ratings.b };
     const row = c => {
       const elo = c === 'w' ? h.WhiteElo : h.BlackElo;
@@ -761,6 +799,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       ${moments ? `<div class="smom">${moments}</div>` : ''}
       <button class="btn primary" type="button" id="kNext">Walk through the key moments</button>
       ${ph ? `<section class="cs"><h4>${side ? 'Your' : 'White\u2019s'} accuracy by phase</h4><div class="sph">${ph}</div></section>` : ''}
+      <div class="row"><button class="btn sm" type="button" id="storyShare">Share as a picture</button></div>
       ${tryHint}</div>`;
   }
   const TIP = {
@@ -854,7 +893,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     $('liveCard').hidden = mode !== 'live';
     $('pracCard').hidden = mode !== 'practice';
     $('libCard').hidden = mode !== 'library';
-    $('engineCard').hidden = editing || mode === 'library' || (mode === 'play' && play.status !== 'over') || (mode === 'live' && onl.status !== 'over') || (mode === 'practice' && (prac.state === 'solve' || prac.state === 'empty'));
+    $('engineCard').hidden = editing || mode === 'library' || (mode === 'play' && play.status !== 'over') || (mode === 'live' && onl.status !== 'over') || (mode === 'practice' && (['solve', 'empty', 'loading', 'error'].includes(prac.state)));
     $('editCard').hidden = !editing;
     setPtabs();
     $('bPlay').setAttribute('aria-label', mode === 'analysis' ? "Play the engine's best move" : 'Play through the game');
@@ -969,7 +1008,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (m === mode && !editing) return;
     stopPlay(); preview = null; sel = null; editing = false;
     if (mode === 'analysis') anaLine = line || anaLine;
-    mode = m; $('endCard').hidden = true;
+    mode = m; $('endCard').hidden = true; pre = null; preSel = null;
     line = m === 'analysis' ? anaLine : m === 'play' ? play.line : m === 'practice' ? prac.line : m === 'live' ? onl.line : null;
     if (m === 'practice') startPractice();
     if (m === 'play' && play.line) flipped = play.color === 'b';
@@ -1007,14 +1046,22 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     navCount++;
     if (v === 'live' && !onl.line) { setRoute('online', true); v = 'online'; resumeLive = true; }
     if (WORKSPACE.has(v) || v === 'library') {
-      if (v === 'practice' && mode !== 'practice') { prac.list = null; prac.line = null; }
+      if (v !== 'library') bgStop();
+      if (v === 'practice') {
+        const q = new URLSearchParams(location.hash.split('?')[1] || '');
+        if (q.has('mine')) { prac.src = 'mine'; prac.line = null; prac.list = null; }
+        else if (q.has('theme')) { pz.setTheme(q.get('theme')); prac.src = 'li'; prac.line = null; prac.list = null; }
+        else if (q.has('daily') && pz.dailyState()) { prac.src = 'li'; prac.line = null; prac.list = [pz.dailyState().p]; }
+        else if (mode !== 'practice' && prac.src === 'mine') { prac.list = null; prac.line = null; }
+        if (location.hash.includes('?')) { history.replaceState(null, '', '#/practice'); if (mode === 'practice') mode = 'review'; }
+      }
       showView(v);
       if (v !== mode || editing) setMode(v); else refresh(null);
       return;
     }
     stopPlay();
     if (v === 'settings') renderSettings();
-    if (v === 'home') renderHome();
+    if (v === 'home') setTimeout(enterHome);
     if (v === 'stats') renderStats();
     if (v === 'profile') renderMe();
     if (v === 'online') renderOnline();
@@ -1058,13 +1105,78 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
   $('topSettings').addEventListener('click', e => { if (curView === 'settings') { e.preventDefault(); goBackInApp(); } });
 
   function homePuzzle() {
+    const d = pz.dailyState(), st = pz.stats(), days = pz.streakNow(st);
+    if (d) return { href: '#/practice?daily=1', fen: d.p.fen, color: d.p.color, title: d.done ? 'Today’s puzzle is done' : 'Puzzle of the day', sub: days > 1 ? `${days}-day streak` : `${d.p.color === 'w' ? 'White' : 'Black'} to move` };
     const list = buildPractice(), p = list[0];
-    return p ? { kind: 'mine', fen: p.fen, color: p.color, title: prac.demo ? 'Try a puzzle' : 'Fix one of your mistakes', sub: `${p.color === 'w' ? 'White' : 'Black'} to move` } : null;
+    return p ? { href: '#/practice?mine=1', fen: p.fen, color: p.color, title: prac.demo ? 'Try a puzzle' : 'Fix one of your mistakes', sub: `${p.color === 'w' ? 'White' : 'Black'} to move` } : null;
   }
   function renderHome() {
-    setHTML($('homeBody'), renderDashboard({ games: listGames(), settings: S, puzzle: homePuzzle() }));
+    const games = listGames();
+    setHTML($('homeBody'), renderDashboard({ games, settings: S, puzzle: homePuzzle(), tip: insights(games)[0] || null, status: bgStatus() }));
   }
+  function enterHome() {
+    renderHome();
+    if (!pz.dailyState() && canImport()) pz.dailyPuzzle().then(p => { if (p && curView === 'home') renderHome(); }).catch(() => {});
+    autoImport();
+  }
+
+  // ---------- new games come in by themselves, and get reviewed while you are not using the board ----------
+  const bg = { on: false, cancel: false, done: Promise.resolve(), i: 0, n: 0, checking: false, at: 0, left: 6, prog: 0 };
+  function openingOf(pgn) {
+    try { const c = new Chess(); c.loadPgn(pgn); const h = c.history({ verbose: true }).slice(0, 30); let o = null; for (const m of h) { const e = openings[m.after.split(' ').slice(0, 4).join(' ')]; if (e) o = e[1]; } return o; } catch { return null; }
+  }
+  async function autoImport(force = false) {
+    const acc = [['chesscom', S.ccUser], ['lichess', S.liUser]].filter(a => a[1]);
+    if (!acc.length || !canImport() || bg.checking || (!S.autoImport && !force) || (!force && Date.now() - bg.at < 5 * 60_000)) { if (S.autoImport) bgReview(); return; }
+    bg.checking = true; bg.at = Date.now(); if (curView === 'home') renderHome();
+    const gone = removed(); let found = [];
+    for (const [site, user] of acc) {
+      try {
+        for (const g of await fetchGames(site, user, 15)) {
+          const id = gameId(g.pgn);
+          if (getGame(id) || gone.has(id) || !g.side || Date.now() - g.date > 30 * 86_400_000) continue;
+          found.push({ id, date: g.date, site, white: g.white, black: g.black, result: g.result, opening: openingOf(g.pgn), side: g.side, speed: g.speed || null, todo: true, src: { pgn: g.pgn }, puzzles: [] });
+        }
+      } catch {}
+    }
+    bg.checking = false;
+    if (found.length) saveGames(found);
+    if (curView === 'home') renderHome();
+    bgReview();
+  }
+  const bgWaiting = () => listGames().filter(g => g.todo);
+  function bgStatus() {
+    if (bg.checking) return '<span class="spin sm" aria-hidden="true"></span>Looking for new games';
+    if (bg.on) return `<span class="spin sm" aria-hidden="true"></span>Reviewing game ${bg.i} of ${bg.n}<button type="button" data-bg="stop">Stop</button>`;
+    const n = bgWaiting().length;
+    return n ? `${n} ${n === 1 ? 'game' : 'games'} not reviewed yet<button type="button" data-bg="go">Review ${n === 1 ? 'it' : 'them'}</button>` : '';
+  }
+  function bgReview(all = false) {
+    if (bg.on || reviewing || WORKSPACE.has(curView) || document.hidden) return;
+    const list = bgWaiting().slice(0, all ? 50 : Math.max(0, bg.left));
+    if (!list.length) return;
+    bg.on = true; bg.cancel = false; bg.n = list.length; bg.i = 0;
+    bg.done = (async () => {
+      await liveStop();
+      for (const g of list) {
+        if (bg.cancel) break;
+        bg.i++; if (curView === 'home') renderHome();
+        try {
+          const { review, evals } = await runReview(await rawEngine(), g.src.pgn, 12, openings, { isCancelled: () => bg.cancel });
+          const src = { pgn: g.src.pgn, evals, depth: 12, rechecked: review.rechecked, side: g.side };
+          saveToLibrary(src, buildFrom(src), { side: g.side, date: g.date, site: g.site, speed: g.speed }); bg.left--;
+        } catch (e) { if (bg.cancel) break; saveGames([{ ...g, todo: false, failed: true, accW: null, accB: null }]); }
+      }
+      bg.on = false;
+      if (curView === 'home') renderHome();
+    })();
+    if (curView === 'home') renderHome();
+  }
+  async function bgStop() { if (!bg.on) return; bg.cancel = true; if (engine) engine.stop(); await bg.done; }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) bgStop(); else if (curView === 'home') { autoImport(); doSync(); } });
   $('homeBody').addEventListener('click', e => {
+    const q = e.target.closest('[data-bg]');
+    if (q) { if (q.dataset.bg === 'stop') { bg.left = 0; bgStop(); } else bgReview(true); return; }
     const a = e.target.closest('[data-act]');
     if (a) return openSheet(a.dataset.act === 'paste' ? 'paste' : 'import');
     const o = e.target.closest('[data-open]'); if (o) openFromLibrary(o.dataset.open);
@@ -1079,7 +1191,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     const games = listGames(), me = net && net.me, name = (me && me.name) || S.ccUser || S.liUser || loadIdentity().name || 'Guest';
     setHTML($('profBody'), renderProfile({
       name, sub: games.length ? `${games.length} ${games.length === 1 ? 'game' : 'games'} in your library` : 'No games yet',
-      ratings: me ? [['Online rating', me.rating, `${me.games} games`]] : [],
+      ratings: [...(me ? (me.ratings ? [['Blitz', me.ratings.blitz], ['Rapid', me.ratings.rapid], ['Bullet', me.ratings.bullet]] : [['Online rating', me.rating, `${me.games} games`]]) : []), ...(pz.stats().n ? [['Puzzles', pz.stats().r, `${pz.stats().ok} solved`]] : [])],
       links: [['#/library', 'library', 'Game library', 'Every game you have reviewed'], ['#/stats', 'stats', 'Statistics', 'Results, accuracy and openings'],
         ['#/analysis', 'analysis', 'Analysis board', 'Set up any position'], ['#/settings', 'gear', 'Settings', 'Look, board, sounds and accounts']],
     }));
@@ -1092,8 +1204,8 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     const focus = document.activeElement && document.activeElement.id;
     const keep = {}; for (const id of ['oNewName', 'oJoin', 'oTheirs', 'oTc', 'oCol']) { const el = $(id); if (el) keep[id] = el.value; }
     const changed = setHTML($('onlineBody'), renderLobby({
-      state: net.state, me: net.me, lobby: lob.lobby, seeking: lob.seeking, code: lob.code, history: lob.history, leaders: lob.leaders,
-      transfer: transferCode(net.me), game: onl.status === 'playing' ? { status: 'playing', opp: onl.names[onl.you === 'w' ? 'b' : 'w'] } : null,
+      state: net.state, me: net.me, lobby: lob.lobby, seeking: lob.seeking, code: lob.code, history: lob.history, leaders: lob.leaders, friends: net.has.friends ? lob.friends || [] : null,
+      game: onl.status === 'playing' ? { status: 'playing', opp: onl.names[onl.you === 'w' ? 'b' : 'w'] } : null,
     }));
     if (changed) {
       for (const [id, v] of Object.entries(keep)) { const el = $(id); if (el && v) el.value = v; }
@@ -1245,7 +1357,9 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     }
     return Engine.browser(URL.createObjectURL(new Blob([js], { type: 'text/javascript' })) + hash);
   }
-  function getEngine() {
+  // Anything you do with the board goes ahead of background reviews.
+  async function getEngine() { await bgStop(); return rawEngine(); }
+  function rawEngine() {
     if (!enginePromise) {
       enginePromise = (async () => {
         for (const file of ['stockfish.js', 'stockfish-asm.js']) {
@@ -1331,7 +1445,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     setHTML($('swPieces'), Object.entries(PIECE_SETS).map(([k, p]) => `<input type="radio" name="spc" id="pc_${k}" value="${k}"${S.pieces === k ? ' checked' : ''}><label for="pc_${k}"><span class="mini" style="grid-template-columns:1fr 1fr;background:var(--sq-l)"><i class="pv" style="width:28px;height:56px;background:${pieceUrl(k, 'w', 'N')} center/28px 28px no-repeat"></i><i class="pv" style="width:28px;height:56px;background:var(--sq-d) ${pieceUrl(k, 'b', 'N')} center/28px 28px no-repeat"></i></span>${p.name}</label>`).join(''));
     $('sCc').value = S.ccUser || ''; $('sLi').value = S.liUser || '';
     $('sSrv').value = S.server || ''; $('sSrv').placeholder = DEFAULT_SERVER;
-    $('sCoords').checked = S.coords; $('sLabels').checked = S.labels; $('sArrow').checked = S.arrow; $('sAnimate').checked = S.animate; $('sSound').checked = S.sound; $('sHap').checked = S.haptics;
+    $('sCoords').checked = S.coords; $('sLabels').checked = S.labels; $('sArrow').checked = S.arrow; $('sAnimate').checked = S.animate; $('sSound').checked = S.sound; $('sHap').checked = S.haptics; $('sAuto').checked = S.autoImport; $('sRep').checked = S.reports; renderSync();
     const l = document.querySelector(`input[name=lines][value="${S.lines}"]`); if (l) l.checked = true;
     const d = document.querySelector(`input[name=ldepth][value="${S.liveDepth}"]`); if (d) d.checked = true;
   }
@@ -1361,21 +1475,77 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     else if (t.id === 'sAnimate') changeSetting('animate', t.checked);
     else if (t.id === 'sSound') changeSetting('sound', t.checked);
     else if (t.id === 'sHap') changeSetting('haptics', t.checked);
+    else if (t.id === 'sAuto') changeSetting('autoImport', t.checked);
+    else if (t.id === 'sRep') changeSetting('reports', t.checked);
+    else if (t.id === 'sSync') { setSync(t.checked); renderSync(); needPlayer().then(doSync); }
+    else if (t.id === 'bkFile') restoreFrom(t);
     else if (t.id === 'sCc') changeSetting('ccUser', t.value.trim());
     else if (t.id === 'sLi') changeSetting('liUser', t.value.trim());
     else if (t.id === 'sSrv') { const v = t.value.trim(); if (v && !/^https?:\/\/[^\s]+$/i.test(v)) return toast('Enter a full address that starts with https://'); changeSetting('server', v.replace(/\/+$/, '')); if (net) { lob.history = null; lob.leaders = null; net.reset(); } }
   });
 
+  // ---------- sync, linking devices, backups ----------
+  let serverHas = null;
+  function renderSync() {
+    if (!serverHas) { fetch(serverBase() + '/api/health', { credentials: 'omit' }).then(r => r.json()).then(h => { serverHas = h.has || {}; renderSync(); }).catch(() => {}); }
+    const can = !!(serverHas && serverHas.sync) || syncState.on;
+    $('syncBox').hidden = !can; $('syncOff').hidden = can;
+    $('sSync').checked = syncState.on;
+    $('syncMsg').textContent = !syncState.on ? 'Off. Your games stay on this device only.' : syncState.error ? syncState.error : syncState.busy ? 'Syncing…' : syncState.at ? `Synced ${new Date(syncState.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Waiting for the server';
+  }
+  const doSync = () => { syncNow({ me: loadIdentity(), post: (p, d) => apiPost(serverBase(), p, d), onChange: () => { renderSync(); if (curView === 'home') renderHome(); } }); if (curView === 'settings') renderSync(); };
+  let syncTimer = null;
+  onLibrary(() => { if (!syncState.on || syncState.busy) return; clearTimeout(syncTimer); syncTimer = setTimeout(doSync, 4000); });
+  // Linking and sync need a player; the game server gives this device one the first time.
+  function needPlayer() {
+    if (loadIdentity().token) return Promise.resolve();
+    if (!net) startNet(); net.connect();
+    return new Promise((res, rej) => { const t0 = Date.now(), iv = setInterval(() => { if (loadIdentity().token) { clearInterval(iv); res(); } else if (Date.now() - t0 > 80_000) { clearInterval(iv); rej(new Error('The server did not answer. Try again in a minute.')); } }, 300); });
+  }
+  const busyBtn = async (b, text, run) => { const t = b.textContent; b.disabled = true; b.textContent = text; try { await run(); } catch (e) { toast(e.message || String(e)); } b.disabled = false; b.textContent = t; };
+  $('linkMake').onclick = () => busyBtn($('linkMake'), 'Getting a code…', async () => {
+    await needPlayer(); const r = await apiPost(serverBase(), '/api/link', {});
+    $('linkOut').hidden = false; $('linkOut').innerHTML = `<b class="num">${esc(r.code.slice(0, 4))} ${esc(r.code.slice(4))}</b><span>Type this in Settings on your other device. It works once, for ${r.minutes} minutes. Don't share it with anyone.</span>`;
+  });
+  $('linkUse').onclick = () => busyBtn($('linkUse'), 'Linking…', async () => {
+    const code = $('linkIn').value.replace(/\D/g, ''); if (code.length !== 8) throw new Error('The code has 8 digits');
+    if (onl.status === 'playing') throw new Error('Finish your game first');
+    const r = await apiPost(serverBase(), '/api/link/use', { code });
+    setIdentity(r.id, r.token); $('linkIn').value = '';
+    lob.history = lob.leaders = lob.friends = null; if (net) net.reset();
+    if (serverHas && serverHas.sync) setSync(true);
+    doSync(); renderSync(); toast('This device is linked');
+  });
+  async function saveFile(name, blob, text = '') {
+    const b64 = () => new Promise(res => { const f = new FileReader(); f.onload = () => res(String(f.result).split(',')[1]); f.readAsDataURL(blob); });
+    if (bridge && bridge.shareFile) return bridge.shareFile(name, blob.type, await b64(), text);
+    const file = new File([blob], name, { type: blob.type });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  $('bkSave').onclick = () => saveFile('second-look-backup.json', new Blob([backup()], { type: 'application/json' }));
+  async function restoreFrom(inp) { const f = inp.files[0]; inp.value = ''; if (!f) return; try { const n = restoreBackup(await f.text()); toast(n ? `${n} ${n === 1 ? 'game' : 'games'} restored` : 'Every game in that backup is already here'); } catch (e) { toast(e.message); } }
+  if (inApp && !(bridge && bridge.shareFile)) { $('bkSave').hidden = true; $('imgBtn').hidden = true; }
+  async function sharePicture() {
+    if (!R) return;
+    const st = story(R, current && current.side), k = st.turn || st.best || st.worst, b = BOARDS[S.board] || BOARDS.studio, c = R.accuracy, r = R.headers.Result;
+    const blob = await shareCard({ fen: k ? k.m.fenAfter : R.positions[R.positions.length - 1], move: k ? k.m.uci : '', flipped: !!(current && current.side === 'b'), light: b.l, dark: b.d, pieces: S.pieces,
+      title: k ? `${moveNo(k.m)} ${k.m.san} ${PHRASE[k.m.cls]}` : `${nameOf(R.headers, 'w')} vs ${nameOf(R.headers, 'b')}`, sub: [R.opening, r && r !== '*' ? r : ''].filter(Boolean).join(' · ') || 'Game review',
+      left: { name: nameOf(R.headers, 'w'), acc: (c.w ?? 0).toFixed(1) }, right: { name: nameOf(R.headers, 'b'), acc: (c.b ?? 0).toFixed(1) } });
+    await saveFile('second-look-review.png', blob);
+  }
+  $('imgBtn').onclick = () => busyBtn($('imgBtn'), 'Drawing…', sharePicture);
+
   // ---------- small helpers: toast, burst ----------
   let toastTimer = null;
-  function toast(msg, action) {
+  function toast(msg, action, ms) {
     const t = $('toast');
     t.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button type="button">${esc(action.label)}</button>` : '');
     t.hidden = false;
     t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
     if (action) t.querySelector('button').onclick = () => { t.hidden = true; action.run(); };
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, action ? 5000 : 2600);
+    toastTimer = setTimeout(() => { t.hidden = true; }, ms || (action ? 5000 : 2600));
   }
   function burst(sq, cls) {
     if (still()) return;
@@ -1474,6 +1644,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
   function openFromLibrary(id) {
     const g = getGame(id);
     if (!g) return;
+    if (g.todo || !g.src.evals) { bgStop(); return openReviewPgn(g.src.pgn, { side: g.side, date: g.date, site: g.site, speed: g.speed }); }
     const src = { ...g.src, side: g.side };
     mode = 'review';
     try { show(buildFrom(src), src); } catch { toast('That game could not be opened.'); }
@@ -1617,7 +1788,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     } catch (e) { toast('The engine could not move: ' + (e.message || e)); }
     play.thinking = false;
     checkEnd();
-    if (line === l) refresh(null);
+    if (line === l) { refresh(null); firePre(); }
   }
   function checkEnd() {
     const c = new Chess(START);
@@ -1684,8 +1855,18 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       else if (onl.status === 'playing') { onl.status = 'over'; onl.reason = 'the server lost this game'; if (mode === 'live') refresh(null); }
       resumeLive = false;
       refreshLobby(true);
+      if (net.has.friends) net.send({ t: 'friends' });
+      if (curView === 'profile') renderMe();
+      doSync();
       return;
     }
+    if (t === 'friends') {
+      lob.friends = m.list;
+      if (m.news) { const f = m.list.find(x => x.status === 'asked'); toast(`${m.news} wants to be friends`, f ? { label: 'Accept', run: () => net.send({ t: 'friend-add', id: f.id }) } : null, 9000); }
+      if (curView === 'online') renderOnline(); if (mode === 'live') renderPanels();
+      return;
+    }
+    if (t === 'invite') return toast(`${m.from.name} invites you to play (${m.tc})`, { label: 'Play', run: () => net.send({ t: 'join', code: m.code }) }, 25_000);
     if (t === 'me') return renderOnline();
     if (t === 'seeking') { lob.seeking = m.tc; return renderOnline(); }
     if (t === 'code') { lob.code = m; return renderOnline(); }
@@ -1712,7 +1893,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       } else if (m.ply !== l.moves.length) return net.send({ t: 'sync', gid: onl.game });
       onl.clocks = m.clocks; onl.at = performance.now(); onl.clockOn = m.clockOn; onl.drawOffer = m.drawOffer || null; onl.firstBy = null;
       if (onl.clockOn === false) onl.firstBy = performance.now() + 30_000;
-      if (line === l) { renderPanels(); moveCursor(); tickClocks(); }
+      if (line === l) { renderPanels(); moveCursor(); tickClocks(); firePre(); }
       return;
     }
     if (t === 'draw') { onl.drawOffer = m.by; if (m.by && m.by !== onl.you) toast(`${onl.names[m.by]} offers a draw`); if (mode === 'live') renderPanels(); return; }
@@ -1720,6 +1901,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (t === 'rematch') { onl.rematch = 'them'; if (mode === 'live') renderPanels(); else toast(`${onl.names[onl.you === 'w' ? 'b' : 'w']} wants a rematch`); return; }
     if (t === 'rematch-sent') { onl.rematch = 'me'; if (mode === 'live') renderPanels(); return; }
     if (t === 'end') {
+      pre = null; preSel = null;
       onl.status = 'over'; onl.result = m.result; onl.reason = m.reason; onl.clocks = m.clocks; onl.at = performance.now(); onl.delta = m.delta;
       onl.drawOffer = null; onl.confirm = false;
       if (m.result) onl.newRatings = m.ratings;
@@ -1748,7 +1930,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       clockOn: g.clockOn, firstBy: g.clockOn ? null : performance.now() + Math.max(0, (g.firstMoveBy || 0) - Date.now()),
       inc: +(String(g.tc).split('+')[1] || 0) * 1000, tc: g.tc, result: null, reason: '', drawOffer: g.drawOffer || null,
       oppOnline: g.you === 'w' ? g.black.online : g.white.online, rematch: null, delta: null, newRatings: null, confirm: false,
-      names: { w: g.white.name, b: g.black.name }, ratings: { w: g.white.rating, b: g.black.rating },
+      names: { w: g.white.name, b: g.black.name }, opp: g.you === 'w' ? g.black.id : g.white.id, rated: g.rated, ratings: { w: g.white.rating, b: g.black.rating },
     });
     if (go || mode === 'live') {
       sel = null;
@@ -1780,6 +1962,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
   }
   function tickClocks() {
     if (mode !== 'live' || !onl.line) return;
+    if (onl.status === 'playing' && onl.clockOn && onl.lowFor !== onl.game && clockLeft(onl.you) < 10_000) { onl.lowFor = onl.game; cue('low'); }
     const turn = lineFen(onl.line, onl.line.moves.length).split(' ')[1];
     document.querySelectorAll('.clk[data-c]').forEach(el => {
       const c = el.dataset.c, left = clockLeft(c);
@@ -1805,7 +1988,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
         <p>${r ? `By ${esc(onl.reason)}.` : esc(onl.reason === 'aborted' ? 'Nobody loses rating for an aborted game.' : onl.reason)}${d ? ` Your rating ${d > 0 ? 'rises' : 'drops'} by ${Math.abs(d)} to ${onl.newRatings[onl.you]}.` : ''}</p>
         <div class="row">${r ? '<button class="btn primary" type="button" id="oReview">Review this game</button>' : ''}
           <button class="btn" type="button" id="oRematch"${onl.rematch === 'me' || !onl.oppOnline ? ' disabled' : ''}>${onl.rematch === 'them' ? 'Accept rematch' : onl.rematch === 'me' ? 'Rematch asked' : 'Rematch'}</button>
-          <button class="btn" type="button" id="oLobby">New opponent</button></div>
+          <button class="btn" type="button" id="oLobby">New opponent</button>${net && net.has.friends && onl.opp && !(lob.friends || []).some(f => f.id === onl.opp) ? '<button class="btn" type="button" id="oFriend">Add friend</button>' : ''}</div>
         ${r ? '<p class="muted">Move the pieces to explore the final position.</p>' : ''}</div>`);
       return;
     }
@@ -1817,7 +2000,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     const offerIn = onl.drawOffer && onl.drawOffer !== onl.you;
     box.style.setProperty('--tone', 'var(--accent)');
     setHTML(box, `<div class="in"><h2 class="big">${esc(title)}${!conn ? '<span class="think"><i></i><i></i><i></i></span>' : ''}</h2>
-      <p>${esc(onl.tc)} · you have ${onl.you === 'w' ? 'White' : 'Black'}${!onl.clockOn ? ` · first move <b id="firstMove" class="num"></b>` : ''}</p>
+      <p>${esc(onl.tc)}${onl.rated === false ? ' · not rated' : ''} · you have ${onl.you === 'w' ? 'White' : 'Black'}${!onl.clockOn ? ` · first move <b id="firstMove" class="num"></b>` : ''}</p>
       ${!onl.oppOnline ? `<p class="warnline">${esc(opp)} lost connection. If they don't come back within 90 seconds, you win.</p>` : ''}
       ${offerIn ? `<div class="offer"><span>${esc(opp)} offers a draw</span><button class="btn sm primary" type="button" id="oAccept">Accept</button><button class="btn sm" type="button" id="oDecline">Decline</button></div>` : ''}
       <div class="row">
@@ -1834,6 +2017,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (id === 'oAccept') net.send({ t: 'draw', gid });
     if (id === 'oDecline') { net.send({ t: 'decline', gid }); onl.drawOffer = null; renderPanels(); }
     if (id === 'oResign') { if (onl.confirm) net.send({ t: 'resign', gid }); else { onl.confirm = true; renderPanels(); setTimeout(() => { if (onl.confirm) { onl.confirm = false; if (mode === 'live') renderPanels(); } }, 4000); } }
+    if (id === 'oFriend') { net.send({ t: 'friend-add', id: onl.opp }); toast('Friend request sent'); }
     if (id === 'oRematch') net.send({ t: 'rematch', gid });
     if (id === 'oLobby') { setRoute('online'); route('online'); }
     if (id === 'oReview') reviewOnline();
@@ -1858,6 +2042,9 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       const g = (lob.history || []).find(x => x.id === b.dataset.review); if (!g) return;
       return openReviewPgn(g.pgn, { side: g.white_id === net.me.id ? 'w' : 'b', date: Date.parse(g.ended_at) || Date.now(), site: 'online', speed: null });
     }
+    if (b.dataset.fadd) return net.send({ t: 'friend-add', id: b.dataset.fadd });
+    if (b.dataset.fdel) return net.send({ t: 'friend-del', id: b.dataset.fdel });
+    if (b.dataset.finv) { net.send({ t: 'invite', id: b.dataset.finv, tc: $('oTc') ? $('oTc').value : '10+0', color: $('oCol') ? $('oCol').value : 'r' }); return toast('Invite sent'); }
     const a = b.dataset.o;
     const copy = async v => { try { await navigator.clipboard.writeText(v); toast('Copied'); } catch { toast('Select the code and copy it'); } };
     if (a === 'retry') { net.tries = 0; net.connect(); }
@@ -1872,13 +2059,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       if (navigator.share) { try { await navigator.share({ title: 'Second Look', text, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; } }
       copy(text);
     }
-    if (a === 'copymine') copy(transferCode(net.me));
     if (a === 'rename') { const n = $('oNewName').value.trim(); if (n.length < 2) return toast('Pick a name of 2 to 20 letters'); net.send({ t: 'name', name: n }); $('oNewName').value = ''; }
-    if (a === 'usecode') {
-      if (onl.status === 'playing') return toast('Finish your game first');
-      if (!useTransferCode($('oTheirs').value)) return toast('That code doesn\u2019t look right');
-      lob.history = null; lob.leaders = null; net.reset(); toast('Switching to your other device\u2019s player');
-    }
   });
   $('onlineBody').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'oJoin') e.target.closest('.orow').querySelector('[data-o=join]').click(); });
 
@@ -1911,22 +2092,60 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     prac.demo = demo;
     return list;
   }
+  async function loadLichess() {
+    prac.state = 'loading'; prac.line = null; line = null; prac.list = null; prac.last = null;
+    if (mode === 'practice') refresh(null);
+    try {
+      const p = await pz.nextPuzzle();
+      if (prac.src !== 'li' || prac.state !== 'loading') return;
+      prac.list = [p]; loadPuzzle(0);
+    } catch (e) { if (prac.src !== 'li' || prac.state !== 'loading') return; prac.state = 'error'; prac.error = e.message; }
+    if (mode === 'practice') refresh(null);
+  }
   function startPractice() {
+    if (!prac.src) prac.src = canImport() ? 'li' : 'mine';
+    if (prac.src === 'li') {
+      if (prac.line) { line = prac.line; return; }
+      if (prac.list && prac.list[0] && prac.list[0].sol) return loadPuzzle(0);
+      if (prac.state !== 'loading') loadLichess();
+      return;
+    }
     if (!prac.list) prac.list = buildPractice();
     if (!prac.line) loadPuzzle(0);
     else line = prac.line;
   }
   function loadPuzzle(i) {
     const p = prac.list[i];
-    prac.i = i; prac.tries = 0; prac.hint = false; sel = null;
+    prac.i = i; prac.tries = 0; prac.hint = false; sel = null; prac.scored = null; prac.last = p && p.last ? p.last : null;
     if (!p) { prac.state = 'empty'; prac.line = null; line = null; return; }
     prac.line = { kind: 'prac', startFen: p.fen, base: null, moves: [], idx: 0 };
     line = prac.line; prac.state = 'solve';
     flipped = p.color === 'b';
     drawSquares(); renderPlayers();
   }
+  // Lichess puzzles: several moves long, scored on the first try.
+  function rate(p, ok) { if (!prac.scored) prac.scored = { ok, ...pz.score(p, ok) }; }
+  function checkLichess(p, m) {
+    const n = line.moves.length - 1, l = line;
+    let ok = m.uci === p.sol[n];
+    if (!ok) { try { ok = new Chess(m.fenAfter).isCheckmate(); } catch {} }
+    if (!ok) {
+      rate(p, false); prac.tries++; prac.streak = 0; cue('wrong'); shakeBoard();
+      setTimeout(() => { if (prac.line !== l || l.moves.length !== n + 1) return; l.moves.length = n; l.idx = n; refresh({ move: m, dir: -1 }); }, 550);
+      return renderPanels();
+    }
+    prac.hint = false;
+    if (n + 1 >= p.sol.length || new Chess(m.fenAfter).isCheckmate()) {
+      rate(p, true); prac.state = 'right'; if (prac.scored.ok) prac.streak++;
+      cue('right'); setTimeout(() => burst(m.to, 'excellent'), 120);
+      return refresh(null);
+    }
+    setTimeout(() => { if (prac.line !== l || l.moves.length !== n + 1) return; const u = p.sol[n + 1], r = makeMoveObj(m.fenAfter, u.slice(0, 2), u.slice(2, 4), u[4]); if (r) { l.moves.push(r); l.idx = n + 2; sound(r); refresh({ move: r, dir: 1 }); } }, 420);
+    renderPanels();
+  }
   function checkPuzzle(m) {
     const p = prac.list[prac.i];
+    if (p.sol) return checkLichess(p, m);
     let ok = m.uci === p.best || (p.alt && m.uci === p.alt.uci && Math.abs(p.bestWin - p.alt.win) < 3);
     if (!ok) { try { const c = new Chess(m.fenAfter); if (c.isCheckmate()) ok = true; } catch {} }
     if (ok) {
@@ -1954,7 +2173,15 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
   }
   function showSolution() {
     const p = prac.list[prac.i];
-    prac.state = 'shown'; prac.streak = 0;
+    prac.streak = 0;
+    if (p.sol) {
+      rate(p, false); prac.state = 'shown';
+      const l = line; l.idx = l.moves.length; let fen = lineFen(l);
+      for (const u of p.sol.slice(l.moves.length)) { const x = makeMoveObj(fen, u.slice(0, 2), u.slice(2, 4), u[4]); if (!x) break; l.moves.push(x); fen = x.fenAfter; }
+      const first = l.moves[l.idx]; if (first) { l.idx++; sound(first); }
+      return refresh(first ? { move: first, dir: 1 } : null);
+    }
+    prac.state = 'shown';
     const m = makeMoveObj(p.fen, p.best.slice(0, 2), p.best.slice(2, 4), p.best[4]);
     line.moves.length = 0; line.idx = 0;
     if (m) { line.moves.push(m); line.idx = 1; sound(m); }
@@ -1963,9 +2190,25 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
   function renderPracCard() {
     const box = $('pracCard');
     const list = prac.list || [];
+    const st = pz.stats(), days = pz.streakNow(st);
+    const bar = `<div class="pztop"><div class="seg two" role="radiogroup" aria-label="Puzzles from"><input type="radio" name="psrc" id="psLi" value="li"${prac.src === 'li' ? ' checked' : ''}><label for="psLi">New puzzles</label><input type="radio" name="psrc" id="psMine" value="mine"${prac.src === 'mine' ? ' checked' : ''}><label for="psMine">My mistakes</label></div>
+      ${prac.src === 'li' ? `<div class="pzrow"><div><b class="num">${st.r}</b><small>puzzle rating</small></div><div><b class="num">${days}</b><small>day streak</small></div><select class="text" id="pzTheme" aria-label="Theme">${pz.THEMES.map(([k, l]) => `<option value="${k}"${k === st.theme ? ' selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}</div>`;
+    if (prac.src === 'li') {
+      const p = list[0]; let h;
+      box.style.setProperty('--tone', prac.state === 'right' ? 'var(--excellent)' : 'var(--accent)');
+      if (prac.state === 'loading') h = '<p class="muted">Finding a puzzle for you<span class="think"><i></i><i></i><i></i></span></p>';
+      else if (prac.state === 'error' || !p) h = `<h2 class="big">No puzzle yet</h2><p>${esc(prac.error)}</p><div class="row"><button class="btn primary" type="button" id="prNext">Try again</button></div>`;
+      else if (prac.state === 'solve') h = `<h2 class="big">${p.color === 'w' ? 'White' : 'Black'} to move</h2><p>${prac.tries ? 'Not that one. Look again.' : line && line.moves.length ? 'Right so far. Keep going.' : 'Find the best move.'}</p>
+        <div class="row"><button class="btn" type="button" id="prHint"${prac.hint ? ' disabled' : ''}>Hint</button><button class="btn" type="button" id="prShow">Show solution</button></div>`;
+      else { const s = prac.scored; h = `<div class="head">${badge(prac.state === 'right' ? 'excellent' : 'best')}<h3>${prac.state === 'right' ? (s && s.ok ? 'Solved' : 'You got there') : 'Here is the solution'}</h3></div>
+        <p>${s ? `Your rating ${s.d >= 0 ? 'rises' : 'drops'} by ${Math.abs(s.d)} to <b class="num">${s.r}</b>. ` : ''}This puzzle is rated ${p.rating}.${p.themes.length ? ` Theme: ${esc([...new Set(p.themes)].slice(0, 3).join(', '))}.` : ''}</p>
+        <button class="btn primary" type="button" id="prNext">Next puzzle</button><p class="muted">Step back through the moves or try your own, with the engine following.</p>`; }
+      setHTML(box, `<div class="in">${bar}${h}</div>`);
+      return;
+    }
     if (prac.state === 'empty' || !list.length) {
       box.style.setProperty('--tone', 'var(--accent)');
-      setHTML(box, `<div class="in"><h2 class="big">Puzzles</h2><p>Every mistake, miss and blunder from your reviewed games becomes a puzzle here: find the move you missed.</p><div class="row"><button class="btn primary" type="button" id="prImport">Import my games</button><button class="btn" type="button" id="prNew">Review a game</button></div></div>`);
+      setHTML(box, `<div class="in">${bar}<h2 class="big">Puzzles from your mistakes</h2><p>Every mistake, miss and blunder from your reviewed games becomes a puzzle here: find the move you missed.</p><div class="row"><button class="btn primary" type="button" id="prImport">Import my games</button><button class="btn" type="button" id="prNew">Review a game</button></div></div>`);
       return;
     }
     const p = list[prac.i];
@@ -1973,7 +2216,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     const pct = ((prac.i + (prac.state === 'solve' ? 0 : 1)) / list.length * 100).toFixed(1);
     const ctx = `From ${esc(p.game.white)} vs ${esc(p.game.black)}, move ${p.moveNo}. In the game, ${esc(p.played)} was ${p.cls === 'inaccuracy' ? 'an inaccuracy' : 'a ' + CLASSES[p.cls].name.toLowerCase()}.`;
     const top = `<div class="lbl" style="display:flex;justify-content:space-between;font-size:13px;color:var(--mute)"><span>Puzzle ${prac.i + 1} of ${list.length}${prac.demo ? ' · from famous games' : ''}</span><span>${prac.streak ? `Streak ${prac.streak}` : ''}</span></div><div class="progress"><i style="width:${pct}%"></i></div>`;
-    let h = `<div class="in">${top}`;
+    let h = `<div class="in">${bar}${top}`;
     if (prac.state === 'solve') {
       box.style.setProperty('--tone', 'var(--accent)');
       h += `<h2 class="big">Find the best move for ${side}</h2><p>${ctx}</p>${prac.tries ? `<p class="why">Not quite. Try again${prac.tries > 1 ? ', or use a hint' : ''}.</p>` : ''}
@@ -2049,12 +2292,17 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (e.target.closest('#pAgain')) { play.status = 'setup'; play.line = null; line = null; return refresh(null); }
   };
   $('pracCard').onclick = e => {
-    if (e.target.closest('#prHint')) { prac.hint = true; renderBoard(null); return renderPracCard(); }
+    if (e.target.closest('#prHint')) { prac.hint = true; const p = prac.list[prac.i]; if (p.sol) rate(p, false); renderBoard(null); return renderPracCard(); }
     if (e.target.closest('#prShow')) return showSolution();
+    if (prac.src === 'li' && e.target.closest('#prNext')) return loadLichess();
     if (e.target.closest('#prSkip') || e.target.closest('#prNext')) { loadPuzzle((prac.i + 1) % prac.list.length); return refresh(null); }
     if (e.target.closest('#prImport')) return openSheet('import');
     if (e.target.closest('#prNew')) return openSheet('paste');
   };
+  $('pracCard').addEventListener('change', e => {
+    if (e.target.name === 'psrc') { prac.src = e.target.value; prac.list = null; prac.line = null; line = null; prac.last = null; prac.state = 'empty'; startPractice(); refresh(null); }
+    if (e.target.id === 'pzTheme') { pz.setTheme(e.target.value); loadLichess(); }
+  });
   $('libCard').onclick = e => {
     if (e.target.closest('#libImport') || e.target.closest('#libImport2')) return openSheet('import');
     if (e.target.closest('#libNew')) return openSheet('paste');
@@ -2083,6 +2331,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (t) { const after = R.evals[cur]; const pv = after.lines && after.lines[0] ? after.lines[0].pv : [after.best]; return playPv(currentFen(), pv, +t.dataset.threat); }
     const v = e.target.closest('[data-pv]');
     if (v) { const k = +v.dataset.pv; const anim = k === preview.idx + 1 ? { move: preview.line[k], dir: 1 } : null; preview.idx = k; refresh(anim); return; }
+    const ss = e.target.closest('#storyShare'); if (ss) return busyBtn(ss, 'Drawing…', sharePicture);
     const gt = e.target.closest('[data-goto]'); if (gt) return go(+gt.dataset.goto);
     if (e.target.closest('#pvBack')) return go(cur);
     if (e.target.closest('#kPrev')) return jumpKey(-1);
@@ -2216,6 +2465,7 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
       const d = localStorage.getItem('secondlook.depth'); if (d) setDepth(d);
       const p = localStorage.getItem('secondlook.pgn'); if (p) $('pgn').value = p;
     } catch {}
+    await initLibrary();
     loadAnalysis();
     if (data.input) $('pgn').value = data.input;
     if (data.depth) setDepth(data.depth);
@@ -2227,6 +2477,11 @@ import { story, phaseAccuracy, moveNo } from './app/story.js';
     if (data.mode === 'analysis') setMode('analysis');
     routerReady = true;
     initRouter(route);
+    if (!inApp && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1') && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (syncState.on) setTimeout(doSync, 2500);
+    // Games reviewed by older versions get the numbers the coach insights need, one at a time.
+    const old = listGames().filter(g => !g.todo && !g.ph && g.src && g.src.evals);
+    (function next() { const g = old.shift(); if (!g) return; try { const src = { ...g.src, side: g.side }; saveGames([{ ...g, ...insightFields(buildFrom(src), g.side) }], { synced: true }); } catch {} setTimeout(next, 250); })();
   }
   if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
 }

@@ -53,7 +53,7 @@ export function libraryRows(games) {
       <button type="button" class="open" data-open="${esc(g.id)}"><span class="t">${esc(title)}</span><span class="s">${esc(tags || 'Reviewed')}</span></button>
       <span class="lop">${esc(g.opening || '–')}</span>
       <span class="ldt">${fmtDate(g.date)}</span>
-      <span class="la num">${acc != null ? acc.toFixed(1) : `${(g.accW ?? 0).toFixed(0)} / ${(g.accB ?? 0).toFixed(0)}`}</span>
+      <span class="la num">${g.todo ? '<small>Review</small>' : acc != null ? acc.toFixed(1) : `${(g.accW ?? 0).toFixed(0)} / ${(g.accB ?? 0).toFixed(0)}`}</span>
       <button type="button" class="x" data-del="${esc(g.id)}" aria-label="Remove ${esc(title)}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>`;
   }).join('') + `<p class="muted lcount">${list.length} of ${games.length} games</p>`;
